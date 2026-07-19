@@ -1,0 +1,514 @@
+\reportchapter{2}{THIẾT KẾ HỆ THỐNG}
+
+\subsection{Yêu cầu thiết kế}
+
+Từ mục tiêu dự án, nhóm chuyển thành các yêu cầu có thể kiểm tra ở
+Bảng~\ref{tab:design_requirements}. Những giá trị chưa có benchmark được xem
+là mục tiêu thiết kế, không phải kết quả đo.
+
+\begin{table}[H]
+    \centering
+    \fontsize{11.5pt}{15pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{2.6cm}|Y|p{3.4cm}|}
+        \hline
+        \textbf{Nhóm} & \textbf{Yêu cầu} & \textbf{Cách kiểm chứng}\\
+        \hline
+        Thu nhận
+        & Tám kênh số được đọc trong cùng một sample; tốc độ danh định
+          \(1\,\mathrm{MSa/s}\).
+        & Đọc cấu hình và đo bằng thiết bị tham chiếu.\\
+        \hline
+        Truyền dữ liệu
+        & Raw stream một byte/sample qua USB CDC.
+        & Đo throughput, sequence gap và \texttt{USBD\_BUSY}.\\
+        \hline
+        Hiển thị
+        & Waveform tám kênh, zoom/pan, Freeze, scrollbar, marker và hover
+          timing.
+        & Integration test Demo/Live và kiểm tra trực quan.\\
+        \hline
+        Phân tích
+        & Manual/Auto-Detect, Data Table và decoder UART/I2C/SPI/I2S.
+        & Unit test, dữ liệu CSV chuẩn và capture phần cứng.\\
+        \hline
+        Trigger/export
+        & Soft trigger hậu xử lý; decoded CSV/JSON và raw CSV/VCD.
+        & Unit/integration test và mở lại file đã xuất.\\
+        \hline
+        An toàn đầu vào
+        & Tám điện trở nối tiếp và buffer 74HC245N.
+        & Continuity, xác nhận VCC/DIR/\(\overline{\mathrm{OE}}\), đo
+          ngưỡng và dải điện áp.\\
+        \hline
+    \end{tabularx}
+    \caption{Yêu cầu thiết kế và phương pháp kiểm chứng.}
+    \label{tab:design_requirements}
+\end{table}
+
+\subsection{Lựa chọn vi điều khiển}
+
+Để đạt mục tiêu lấy mẫu tám kênh ở tốc độ danh định \(1\,\mathrm{MSa/s}\)
+và truyền dữ liệu liên tục lên PC, nhóm không chỉ so sánh xung nhịp CPU mà
+còn xem xét cách đọc GPIO song song, khả năng Timer/DMA, dung lượng RAM,
+giao tiếp USB, mức độ phức tạp của toolchain và chi phí board. Bốn nền tảng
+phổ biến được lựa chọn để khảo sát là Arduino Nano, ESP32 DevKit, Raspberry
+Pi Pico và STM32 Blue Pill.
+
+\begin{table}[H]
+    \centering
+    \begingroup
+    \setlength{\tabcolsep}{2.8pt}
+    \renewcommand{\arraystretch}{1.18}
+    \fontsize{9.5pt}{12.2pt}\selectfont
+    \begin{tabularx}{\textwidth}{
+        |p{2.60cm}
+        |C{1.55cm}
+        |C{1.15cm}
+        |p{1.90cm}
+        |C{1.35cm}
+        |Y|}
+        \hline
+        \textbf{Vi điều khiển} &
+        \textbf{Hình ảnh} &
+        \textbf{Xung nhịp} &
+        \textbf{Giao tiếp PC} &
+        \textbf{Giá tham khảo} &
+        \textbf{Đánh giá mức độ phù hợp}\\
+        \hline
+        \textbf{Arduino Nano}\par\smallskip(ATmega328P)
+        & \boardimagecell{images/mcu/arduino-nano.jpg}
+        & 16 MHz
+        & UART qua IC CH340
+        & \(\sim70.000\) đ
+        & \textbf{Không đạt:} Xung nhịp thấp, chỉ có 2 KB SRAM, không có
+          DMA và phụ thuộc bridge UART--USB; khó lấy mẫu
+          \(1\,\mathrm{MSa/s}\) trên tám kênh đồng thời rồi streaming liên
+          tục.\\
+        \hline
+        \textbf{ESP32 DevKit}\par\smallskip(WROOM-32)
+        & \boardimagecell{images/mcu/esp32-devkit.jpg}
+        & 240 MHz
+        & UART qua IC CP2102
+        & \(\sim110.000\) đ
+        & \textbf{Cân nhắc:} Năng lực xử lý và RAM lớn, có DMA, nhưng
+          Wi-Fi/Bluetooth dư thừa cho bài toán; board ESP32 gốc thường không
+          có USB device native và phụ thuộc USB--UART.\\
+        \hline
+        \textbf{Raspberry Pi Pico}\par\smallskip(RP2040)
+        & \boardimagecell{images/mcu/raspberry-pi-pico.jpg}
+        & 133 MHz
+        & Native USB Full-Speed
+        & \(\sim130.000\) đ
+        & \textbf{Khá tốt:} Có hai core, PIO và DMA mạnh, USB device native;
+          tuy nhiên giá tham khảo cao hơn, kiến trúc PIO/toolchain khác với
+          nội dung STM32 mà nhóm đang triển khai.\\
+        \hline
+        \textbf{STM32 Blue Pill}\par\smallskip{\scriptsize(STM32F103C8T6)}
+        & \boardimagecell{images/mcu/stm32-bluepill.jpg}
+        & 72 MHz
+        & Native USB Full-Speed
+        & \(\sim75.000\) đ
+        & \textbf{Lựa chọn:} Đọc được tám bit trên cùng GPIO port, TIM2 có
+          thể kích DMA, RAM 20 KB đủ cho buffer 10.000 byte, có USB device
+          native và phù hợp HAL/CubeMX cùng phần cứng sẵn có của nhóm.\\
+        \hline
+    \end{tabularx}
+    \endgroup
+    \caption{So sánh các vi điều khiển được khảo sát cho dự án.}
+    \label{tab:mcu_comparison}
+\end{table}
+
+\begin{footnotesize}
+\noindent\textit{Nguồn ảnh minh họa trong Bảng~\ref{tab:mcu_comparison}:}
+Arduino Nano --- David Mellis, CC BY 2.0
+(\href{https://commons.wikimedia.org/wiki/File:Arduino_Nano.jpg}{Wikimedia Commons});
+ESP32 DevKit --- Ubahnverleih, CC0
+(\href{https://commons.wikimedia.org/wiki/File:ESP32_Espressif_ESP-WROOM-32_Dev_Board.jpg}{Wikimedia Commons});
+Raspberry Pi Pico --- Misael Reséndiz, CC BY-SA 4.0
+(\href{https://commons.wikimedia.org/wiki/File:Raspberry_Pi_Pico.jpg}{Wikimedia Commons});
+STM32 Blue Pill --- Avandalen, CC BY-SA 4.0
+(\href{https://commons.wikimedia.org/wiki/File:Blue_Pill.jpg}{Wikimedia Commons}).
+Các ảnh chỉ được thu nhỏ đồng dạng để đặt trong bảng.
+\end{footnotesize}
+
+Giá trong Bảng~\ref{tab:mcu_comparison} là giá tham khảo tại thời điểm nhóm
+lập báo cáo và chỉ được dùng để so sánh tương đối; giá thị trường có thể thay
+đổi theo nhà cung cấp. Hình ảnh được đặt ngay trong từng hàng để người đọc
+đối chiếu trực tiếp giữa hình dạng board và thông số.
+
+\textbf{Lý do lựa chọn STM32F103C8T6:}
+
+\begin{itemize}
+    \item \textbf{Thu nhận đồng thời}: PA0--PA7 nằm trên cùng một port, vì vậy
+          một lần đọc byte thấp của \texttt{GPIOA->IDR} chứa trạng thái tám
+          kênh tại cùng sample instant.
+    \item \textbf{Timer và DMA}: TIM2 tạo request đều theo phần cứng; DMA
+          chuyển trực tiếp GPIO sang RAM, giảm tải CPU và jitter của vòng lặp
+          phần mềm \cite{stm32rm0008}.
+    \item \textbf{USB native}: USB Full-Speed device truyền dữ liệu trực tiếp
+          tới PC mà không phải đưa raw stream qua bridge UART ngoài.
+    \item \textbf{Tài nguyên phù hợp}: clock 72 MHz, SRAM 20 KB và buffer
+          10.000 byte đáp ứng prototype tám kênh \(1\,\mathrm{MSa/s}\), đồng
+          thời vẫn đủ vùng nhớ cho HAL/USB \cite{stm32datasheet}.
+    \item \textbf{Khả năng triển khai}: Board có sẵn và chi phí thấp. Nhóm
+          đã quen với STM32CubeMX và thư viện HAL, nhờ đó giảm rủi ro tích
+          hợp trong thời gian môn học.
+\end{itemize}
+
+\subsection{Kiến trúc tổng thể}
+
+Sản phẩm và testbench được tách thành hai biên rõ ràng. Sản phẩm cốt lõi là
+tầng đầu vào, board Logic Analyzer và app PC. Testbench gồm master và slave,
+chỉ cung cấp các bus đã biết để đánh giá sản phẩm.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=0.9cm and 1.3cm,
+        block/.style={
+            draw,
+            rounded corners,
+            align=center,
+            minimum height=1.40cm,
+            text width=3.35cm,
+            inner sep=5pt,
+            fill=blue!5
+        },
+        test/.style={
+            draw,
+            rounded corners,
+            align=center,
+            minimum height=1.30cm,
+            text width=3.35cm,
+            inner sep=5pt,
+            fill=orange!10
+        },
+        flow/.style={-{Latex[length=2.5mm]},thick},
+        observe/.style={-{Latex[length=2.2mm]},dashed,thick}
+    ]
+        \node[test] (master) {STM32 Master\\UART/I2C/SPI};
+        \node[test,below=of master] (slave) {STM32 Slave\\UART/I2C/SPI};
+        \node[block,right=1.8cm of master,yshift=-1.10cm] (front) {
+            8 đầu đo\\
+            \(8\times200\,\Omega\)\\
+            74HC245N
+        };
+        \node[block,right=1.65cm of front] (la) {
+            STM32 Logic Analyzer\\
+            PA0--PA7\\
+            TIM2 + DMA
+        };
+        \node[block,right=1.45cm of la] (pc) {
+            Ứng dụng PC\\
+            PyQt5 + pyqtgraph\\
+            Decode + Export
+        };
+
+        \draw[flow,<->] (master) -- node[left,align=center,font=\scriptsize] {
+            UART\\I2C\\SPI
+        } (slave);
+        \draw[observe] (master.east) -- (front.west);
+        \draw[observe] (slave.east) -- (front.west);
+        \draw[flow] (front) -- node[midway,above=1.5mm,fill=white,
+            inner sep=1pt,font=\scriptsize]{8 bit/sample} (la);
+        \draw[flow] (la) -- node[midway,above=1.5mm,fill=white,
+            inner sep=1pt,font=\scriptsize]{USB CDC} (pc);
+
+        \node[draw,dashed,fit=(master)(slave),inner sep=0.25cm,
+              label={[font=\scriptsize]above:Testbench/DUT}] {};
+        \node[draw,dashed,fit=(front)(la)(pc),inner sep=0.25cm,
+              label={[font=\scriptsize]below:Sản phẩm Logic Analyzer}] {};
+    \end{tikzpicture}%
+    }
+    \caption{Kiến trúc tổng thể và ranh giới sản phẩm/testbench.}
+    \label{fig:system_architecture}
+\end{figure}
+
+Tám đường cần quan sát gồm UART TX và RX, I2C SCL và SDA, cùng bốn đường SPI
+CS, SCK, MOSI và MISO. Chúng được mắc song song vào đầu đo, không đi ``qua''
+Logic Analyzer để duy trì hoạt động bình thường của bus. Mapping vật lý
+CH1--CH8 phải được chốt bằng continuity trước benchmark.
+
+\subsection{Thiết kế phần cứng Logic Analyzer}
+
+\subsubsection{Clock và chuỗi lấy mẫu}
+
+HSE 8 MHz được nhân PLL9 để tạo SYSCLK/HCLK 72 MHz. APB1 chạy 36 MHz nhưng
+clock Timer trên APB1 là 72 MHz. TIM2 dùng prescaler 0 và auto-reload 71:
+
+\begin{equation}
+    \importantformula{
+        f_{\mathrm{update}}
+        =\frac{72\,\mathrm{MHz}}{(0+1)(71+1)}
+        =1\,\mathrm{MHz}
+    }
+\end{equation}
+
+Mỗi update phát DMA request. DMA1 Channel 2 chuyển một byte từ địa chỉ cố
+định \texttt{GPIOA->IDR} tới RAM, memory increment bật và mode circular.
+PA0--PA7 được cấu hình Input Pull-up. Bảng~\ref{tab:acquisition_config}
+tổng hợp cấu hình nguồn hiện hành.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Thành phần} & \textbf{Cấu hình}\\
+        \hline
+        MCU/board & STM32F103C8T6 / Blue Pill\\
+        Clock hệ thống & HSE 8 MHz, PLL \(\times9\), SYSCLK 72 MHz\\
+        USB clock & PLL / 1,5 = 48 MHz\\
+        Input & PA0--PA7, Input Pull-up\\
+        Timer & TIM2, PSC = 0, ARR = 71\\
+        DMA & DMA1 Channel 2, byte-to-byte, circular\\
+        Buffer MCU & 10.000 byte = 10 ms dữ liệu\\
+        Khối truyền & 5.000 byte = 5 ms dữ liệu\\
+        Format & bit \(n\) = PA\(n\), \(n=0,\ldots,7\)\\
+        \hline
+    \end{tabular}
+    \caption{Cấu hình chuỗi thu nhận của Logic Analyzer.}
+    \label{tab:acquisition_config}
+\end{table}
+
+\subsubsection{Tầng đệm và bảo vệ đầu vào}
+
+Mạch lắp ráp thực tế sử dụng một IC 74HC245N DIP-20 và tám điện trở nối tiếp
+\(200\,\Omega\), mỗi điện trở cho một kênh. Chuỗi tín hiệu dự kiến là
+
+\begin{equation}
+    \text{đầu đo}
+    \rightarrow 200\,\Omega
+    \rightarrow \text{74HC245N}
+    \rightarrow \text{PA0--PA7}.
+\end{equation}
+
+74HC245N là bus transceiver tám kênh không đảo, có ngõ ra ba trạng thái
+\cite{sn74hc245}. Trong ứng dụng này, DIR phải cố định chiều đầu đo tới STM32,
+còn \(\overline{\mathrm{OE}}\) cho phép cách ly output. Điện trở nối tiếp hạn
+dòng sự cố tức thời và làm dịu ringing; nó không phải cầu chia áp.
+
+\begin{table}[H]
+    \centering
+    \begin{tabularx}{\textwidth}{|p{3.7cm}|Y|}
+        \hline
+        \textbf{Thông tin đã xác nhận} &
+        01 IC 74HC245N DIP-20; 08 điện trở \(200\,\Omega\); tám kênh.\\
+        \hline
+        \textbf{Thông tin cần đo} &
+        VCC IC, mức DIR, cách kéo \(\overline{\mathrm{OE}}\), mapping
+        A/B--PA0--PA7, dung sai điện trở và dải điện áp đã thử.\\
+        \hline
+        \textbf{Không được suy diễn} &
+        Không coi tầng này là cách ly galvanic, level shifter chuyên dụng
+        hoặc mặc nhiên chịu 5 V khi chưa xác nhận nguồn/ngưỡng.\\
+        \hline
+    \end{tabularx}
+    \caption{Trạng thái xác nhận tầng đầu vào.}
+    \label{tab:input_frontend_status}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[4.2cm]{
+        Chèn sơ đồ nguyên lý/continuity hoàn chỉnh của tầng đầu vào:\\
+        đầu nối CH1--CH8, \(8\times200\,\Omega\), chân A/B của 74HC245N,
+        VCC, GND, DIR, \(\overline{\mathrm{OE}}\) và PA0--PA7.
+    }
+    \caption{Sơ đồ nguyên lý tầng đầu vào (chờ nhóm chốt continuity).}
+    \label{fig:input_schematic}
+\end{figure}
+
+\subsubsection{USB CDC và re-enumeration}
+
+USB device chạy Full-Speed với clock 48 MHz, lớp CDC Virtual COM Port,
+endpoint dữ liệu tối đa 64 byte. Trước khi khởi tạo USB, firmware kéo PA12
+thấp trong 50 ms để mô phỏng disconnect rồi trả chân về chức năng USB,
+giúp host re-enumerate mà không rút cáp vật lý.
+
+Thiết kế truyền 5.000 byte một lần đơn giản hóa firmware nhưng tạo áp lực
+băng thông và yêu cầu xử lý \texttt{USBD\_BUSY}. Phiên bản hiện tại chưa
+retry và chưa gắn sequence/timestamp; đây là rủi ro thiết kế cần giải quyết
+và đo ở Chương 4.
+
+\subsection{Thiết kế testbench master--slave}
+
+Hai board STM32F103C8T6 chạy FreeRTOS/CMSIS-RTOS v1, tick 1 ms. Mỗi board
+có ba task BelowNormal cho UART, I2C và SPI; các HAL call đang ở dạng
+blocking. Cách thiết kế này tạo đủ hai chiều UART TX/RX, I2C write/read và
+SPI MOSI/MISO để kiểm tra toàn bộ tám kênh.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{1.8cm}|p{3.0cm}|Y|Y|}
+        \hline
+        \textbf{Bus} & \textbf{Cấu hình} & \textbf{Master} &
+        \textbf{Slave}\\
+        \hline
+        UART
+        & USART1, PA9/PA10, 115200, 8N1
+        & Gửi \texttt{HELLO\_SLAVE\textbackslash r\textbackslash n}
+          (13 byte), yêu cầu nhận 10 byte.
+        & Nhận 13 byte, trả
+          \texttt{ACK\_OK\textbackslash r\textbackslash n} (8 byte).\\
+        \hline
+        I2C
+        & I2C1, PB6/PB7, 100 kHz, địa chỉ 7-bit \texttt{0x40}
+        & Ghi \texttt{01 02 03 04}, chờ 20 ms, đọc bốn byte.
+        & Trả phép NOT từng byte: \texttt{FE FD FC FB}.\\
+        \hline
+        SPI
+        & SPI1 mode 0, 8 bit, MSB; PA4--PA7
+        & CS thấp, chờ 2 ms, gửi \texttt{AA BB CC DD}; SCK suy ra
+          \(281{,}25\,\mathrm{kHz}\).
+        & Poll CS mỗi 1 ms; response đầu \texttt{11 22 33 44}, sau đó
+          trả \(rx+1\).\\
+        \hline
+    \end{tabularx}
+    \caption{Thiết kế giao dịch của testbench.}
+    \label{tab:testbench_protocols}
+\end{table}
+
+Hai điểm lệch phải được giữ trong báo cáo. Thứ nhất, master UART chờ 10 byte
+trong khi slave chỉ trả 8 byte, có thể làm hàm receive chờ timeout 50 ms.
+Thứ hai, \texttt{Create\_Signal.ioc} vẫn lưu SPI prescaler 64 trong khi
+\texttt{main.c} dùng 256. Binary benchmark phải được clean build sau khi
+đồng bộ và phải đo SCK thực.
+
+\subsection{Thiết kế phần mềm PC}
+
+\subsubsection{Kiến trúc dữ liệu và luồng}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.85cm,
+        sw/.style={
+            draw,
+            rounded corners,
+            fill=green!6,
+            text width=3.15cm,
+            minimum height=1.10cm,
+            align=center,
+            inner sep=5pt
+        },
+        flow/.style={-{Latex[length=2.4mm]},thick,rounded corners=4pt}
+    ]
+        \node[sw] (usb) {USB CDC\\raw byte stream};
+        \node[sw,right=of usb] (worker) {\texttt{SerialWorker}\\QThread};
+        \node[sw,right=of worker] (capture) {
+            Raw capture\\
+            buffer\\
+            5.000.000 sample
+        };
+        \node[sw,below=1.35cm of worker] (arrays) {
+            8 mảng NumPy\\
+            viewport rendering
+        };
+        \node[sw,below=1.35cm of capture] (analysis) {
+            Analyzer Service\\
+            detect + decode\\
+            timing
+        };
+        \coordinate (lower-mid) at
+            ($(arrays.south)!0.5!(analysis.south)$);
+        \node[sw,below=1.30cm of lower-mid] (gui) {
+            Waveform + Data Table\\
+            trigger + export
+        };
+
+        \draw[flow] (usb) -- (worker);
+        \draw[flow] (worker) -- (capture);
+
+        \coordinate (split) at ($(capture.south)+(0,-0.48cm)$);
+        \draw[thick] (capture.south) -- (split);
+        \fill (split) circle (1.15pt);
+        \draw[flow] (split) -| (arrays.north);
+        \draw[flow] (split) -- (analysis.north);
+
+        \coordinate (gui-left) at ($(gui.north)+(-0.72cm,0)$);
+        \coordinate (gui-right) at ($(gui.north)+(0.72cm,0)$);
+        \draw[flow] (arrays.south)
+            to[out=-90,in=90] (gui-left);
+        \draw[flow] (analysis.south)
+            to[out=-90,in=90] (gui-right);
+    \end{tikzpicture}
+    \caption{Luồng nhận, lưu, hiển thị và phân tích trên ứng dụng PC.}
+    \label{fig:software_flowchart}
+\end{figure}
+
+\texttt{SerialWorker} chạy trên QThread riêng, đọc tối đa 16.384 byte/lần
+với timeout 50 ms và phát \texttt{data\_received(bytes)} sang GUI. Ứng dụng
+lưu tối đa 5.000.000 raw sample, tương đương khoảng 5 s. Tám mảng
+\texttt{uint8} dùng để dựng từng channel, nhưng chỉ viewport hiện hành được
+đưa vào pyqtgraph. Cửa sổ mặc định 2.000 sample và GUI refresh mỗi 33 ms.
+
+\subsubsection{Các chức năng tương tác}
+
+\begin{table}[H]
+    \centering
+    \fontsize{11.3pt}{14.5pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.3cm}|Y|}
+        \hline
+        \textbf{Chức năng} & \textbf{Thiết kế}\\
+        \hline
+        Waveform/viewport
+        & Tám kênh, zoom/pan, scrollbar, đổi tên/ẩn kênh và chuyển vùng có
+          nhiều transition.\\
+        \hline
+        Marker và Measurement
+        & Tối đa hai marker; tự chọn đơn vị \(\mu s\), ms hoặc s; đo
+          frequency, period, PW-High, PW-Low và duty cycle.\\
+        \hline
+        Hover timing
+        & Tìm hai cạnh bao quanh con trỏ trong phạm vi \(\pm50.000\) sample,
+          hiển thị pulse width; có thể bổ sung period/frequency/duty.\\
+        \hline
+        Soft Trigger
+        & Pattern tám kênh với X/0/1/rising/falling/any edge; tìm hit trong
+          buffer rồi pan/Freeze. Đây không phải hardware trigger.\\
+        \hline
+        Data Table/Search
+        & Bảng frame decode bên cạnh waveform, lọc/tìm kiếm và click để nhảy
+          tới vị trí sự kiện.\\
+        \hline
+        Export
+        & Decoded CSV/JSON; raw waveform CSV/VCD. Demo và Live dùng chung
+          adapter đóng gói raw byte.\\
+        \hline
+    \end{tabularx}
+    \caption{Thiết kế các chức năng chính của ứng dụng PC.}
+    \label{tab:pc_features}
+\end{table}
+
+\subsubsection{Thiết kế decoder}
+
+Registry thực tế chỉ gồm bốn decoder hoàn chỉnh:
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabularx}{\textwidth}{|p{2.1cm}|Y|Y|}
+        \hline
+        \textbf{Protocol} & \textbf{Ánh xạ kênh} & \textbf{Tham số/chức năng}\\
+        \hline
+        UART & TX & baud, 5--8 data bit, parity, stop bit, invert/autotune\\
+        \hline
+        I2C & SCL, SDA & START/STOP, address/data, ACK/NACK, incomplete frame\\
+        \hline
+        SPI & CS, SCK, MOSI, MISO & mode 0--3, 4--32 bit, MSB/LSB\\
+        \hline
+        I2S & SCK, WS, SD & 8--32 bit, I2S/left-justified\\
+        \hline
+    \end{tabularx}
+    \caption{Các decoder hoàn chỉnh trong AnalyzerService.}
+    \label{tab:decoder_registry}
+\end{table}
+
+Các helper thử nghiệm liên quan CAN/OneWire và các extension ``coming soon''
+không được tính là decoder đã hỗ trợ. Auto-Detect dùng mật độ cạnh, pulse
+width, trạng thái idle và quan hệ giữa nhiều kênh để tạo candidate kèm
+confidence/evidence; người dùng vẫn có thể thêm analyzer thủ công.
+
+\clearpage

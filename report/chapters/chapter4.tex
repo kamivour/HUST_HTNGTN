@@ -1,0 +1,597 @@
+\reportchapter{4}{THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+
+\subsection{Nguyên tắc trình bày kết quả}
+
+Để tránh biến thông số cấu hình thành kết quả thực nghiệm, chương này dùng
+bốn mức bằng chứng:
+
+\begin{enumerate}
+    \item \textbf{Đã xác minh bằng test}: có script/log hoặc dữ liệu capture
+          và điều kiện chạy được ghi lại;
+    \item \textbf{Đã kiểm tra tĩnh}: source qua syntax/static inspection
+          nhưng chưa chạy tích hợp;
+    \item \textbf{Suy ra từ cấu hình}: giá trị tính từ clock, buffer hoặc
+          timeout, chưa phải số đo;
+    \item \textbf{Chờ benchmark}: cần thiết bị tham chiếu và log theo phương
+          pháp mô tả trong chương này.
+\end{enumerate}
+
+Các ô \pending{} là vị trí nhóm điền số sau khi có file dữ liệu gốc. Một kết
+quả chỉ được chuyển từ ``chờ benchmark'' sang ``đã đo'' khi truy ngược được
+về session, binary và thiết bị tham chiếu.
+
+\subsection{Mô hình và điều kiện thử nghiệm}
+
+\subsubsection{Cấu hình phần cứng}
+
+Mô hình thử đầy đủ gồm board master, board slave, board Logic Analyzer và
+tầng đầu vào 74HC245N với \(8\times200\,\Omega\). Máy tính và thiết bị đo
+tham chiếu hoàn thiện setup. Tất cả board phải chung GND. I2C phải dùng điện
+trở kéo lên ngoài đã biết giá trị. Đường dây tới tám đầu đo nên cùng loại và
+được ghi chiều dài.
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[6cm]{
+        Chèn ảnh setup ba board và thiết bị tham chiếu.\\
+        Ảnh cần nhìn rõ dây UART TX/RX, I2C SCL/SDA, SPI
+        CS/SCK/MOSI/MISO, GND chung, đầu đo Logic Analyzer và cổng USB.
+    }
+    \caption{Mô hình phần cứng dùng cho thử nghiệm.}
+    \label{fig:test_setup}
+\end{figure}
+
+\subsubsection{Manifest mỗi session}
+
+Trước khi đo, nhóm tạo manifest gồm:
+
+\begin{itemize}
+    \item mã session, ngày giờ, người thực hiện;
+    \item source hash/bản snapshot, hash ELF và thời điểm build của ba
+          firmware;
+    \item phiên bản app, Python và các dependency;
+    \item board ID, mapping CH1--CH8 và continuity tầng đầu vào;
+    \item VCC, DIR, \(\overline{\mathrm{OE}}\), pull-up I2C và nguồn/GND;
+    \item loại/chiều dài dây, cáp USB, cổng/hub;
+    \item model, sample rate, timebase accuracy và trạng thái probe deskew
+          của thiết bị tham chiếu;
+    \item cấu hình PC: OS, CPU, RAM và chế độ tiết kiệm điện USB.
+\end{itemize}
+
+Nếu SCK, sample clock hoặc binary không khớp manifest, session bị loại trước
+khi phân tích.
+
+\subsubsection{Bảng mapping cần chốt}
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabular}{|c|c|c|c|c|c|}
+        \hline
+        \textbf{CH} & \textbf{Đầu nối} & \textbf{Điện trở} &
+        \textbf{74HC245 A/B} & \textbf{GPIO} & \textbf{Tín hiệu}\\
+        \hline
+        CH1 & \unknown & \(200\,\Omega\) & \unknown & PA0 & \unknown\\
+        CH2 & \unknown & \(200\,\Omega\) & \unknown & PA1 & \unknown\\
+        CH3 & \unknown & \(200\,\Omega\) & \unknown & PA2 & \unknown\\
+        CH4 & \unknown & \(200\,\Omega\) & \unknown & PA3 & \unknown\\
+        CH5 & \unknown & \(200\,\Omega\) & \unknown & PA4 & \unknown\\
+        CH6 & \unknown & \(200\,\Omega\) & \unknown & PA5 & \unknown\\
+        CH7 & \unknown & \(200\,\Omega\) & \unknown & PA6 & \unknown\\
+        CH8 & \unknown & \(200\,\Omega\) & \unknown & PA7 & \unknown\\
+        \hline
+    \end{tabular}
+    \caption{Bảng continuity và ánh xạ tám kênh chờ xác nhận.}
+    \label{tab:channel_mapping}
+\end{table}
+
+\subsection{Kiểm thử chức năng}
+
+\subsubsection{Quy trình}
+
+\begin{enumerate}
+    \item Clean build và flash firmware theo manifest; reset cả ba board.
+    \item Đo clock/SCK/PWM tham chiếu trước khi nối đầy đủ testbench.
+    \item Đấu master--slave và mắc song song tám đường vào Logic Analyzer.
+    \item Kết nối USB, mở app Live, chọn đúng COM và capture dữ liệu.
+    \item Kiểm tra waveform, zoom/pan, marker và hover timing.
+    \item Chạy Auto-Detect, sau đó đối chiếu với Manual Analyzer.
+    \item Kiểm tra UART hai chiều, I2C write/read và SPI MOSI/MISO.
+    \item Kiểm tra Data Table, search/click-to-jump và soft trigger.
+    \item Export decoded CSV/JSON và raw CSV/VCD; mở lại file để kiểm tra.
+    \item Lưu raw capture, ảnh, log và manifest cùng một \texttt{session\_id}.
+\end{enumerate}
+
+\subsubsection{Kết quả phần mềm đã có}
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.9pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.5cm}|p{2.4cm}|Y|}
+        \hline
+        \textbf{Hạng mục} & \textbf{Kết quả} & \textbf{Diễn giải}\\
+        \hline
+        Unit test 18/07 & 33 pass, 1 warning
+        & Có bằng chứng cho decoder/timing/exporter; warning liên quan API
+          thời gian, không phải failure.\\
+        \hline
+        Smoke test decoder & Pass
+        & Khởi tạo và gọi UART/I2C/SPI/I2S cùng AnalyzerService.\\
+        \hline
+        UART CSV & Pass
+        & Auto-detect CH0, 115200 baud, confidence khoảng 91,49\%.\\
+        \hline
+        Saleae I2C CSV & Pass
+        & Nhận SCL=CH1, SDA=CH0 theo index trong file test.\\
+        \hline
+        Capture 2.310.144 sample & Có kết quả
+        & Nhận diện SPI, I2C và hai UART; chưa thay thế benchmark loss/skew.\\
+        \hline
+        GUI Demo/Live 18/07 & Pass
+        & Khởi tạo offscreen trước các sửa đổi cuối ngày 19/07.\\
+        \hline
+        Syntax app 19/07 & Pass
+        & Hover, trigger/export Demo và real-time call qua kiểm tra cú pháp;
+          chưa chạy lại integration test trong interpreter hiện tại.\\
+        \hline
+    \end{tabularx}
+    \caption{Kết quả phần mềm đã ghi nhận trước benchmark chính thức.}
+    \label{tab:software_results}
+\end{table}
+
+\subsubsection{Ảnh kết quả cần bổ sung}
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[4.3cm]{
+        Chèn ảnh waveform và Data Table UART hai chiều.\\
+        Cần thấy request \texttt{HELLO\_SLAVE} và response
+        \texttt{ACK\_OK}, channel mapping và sample rate.
+    }
+    \caption{Kết quả capture và giải mã UART hai chiều.}
+    \label{fig:result_uart}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[4.3cm]{
+        Chèn ảnh I2C write/read tại địa chỉ \texttt{0x40}.\\
+        Cần thấy START/STOP, ACK/NACK, \texttt{01 02 03 04} và
+        \texttt{FE FD FC FB}.
+    }
+    \caption{Kết quả capture và giải mã I2C.}
+    \label{fig:result_i2c}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[4.3cm]{
+        Chèn ảnh SPI mode 0 với CS, SCK, MOSI, MISO.\\
+        Cần ghi SCK đo thực, payload master và response slave.
+    }
+    \caption{Kết quả capture và giải mã SPI.}
+    \label{fig:result_spi}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[4.3cm]{
+        Chèn ảnh bảng decode, search/click-to-jump, soft trigger,
+        hover pulse width và menu export sau khi integration test đạt.
+    }
+    \caption{Các chức năng phân tích và tương tác trên ứng dụng PC.}
+    \label{fig:result_pc_features}
+\end{figure}
+
+\subsection{Đo tốc độ lấy mẫu và sai số timing}
+
+\subsubsection{Phương pháp}
+
+Nguồn chuẩn ưu tiên là function generator có timebase đã biết. Các mức 1,
+10, 50, 100 và 250 kHz được thu tối thiểu 10.000 chu kỳ. Với
+\(N_{\mathrm{sample}}\) mẫu trong khoảng tham chiếu \(T_{\mathrm{ref}}\):
+
+\begin{equation}
+    \importantformula{
+        \begin{aligned}
+        f_{s,\mathrm{meas}} &=
+        \frac{N_{\mathrm{sample}}}{T_{\mathrm{ref}}},\\
+        error_{\mathrm{ppm}} &=
+        \frac{f_{s,\mathrm{meas}}-10^6}{10^6}\times10^6
+        \end{aligned}
+    }
+\end{equation}
+
+Đo sau warm-up 1, 5 và 10 phút để quan sát drift. Loopback PWM TIM3 10 kHz
+chỉ dùng self-test vì cùng nguồn clock với TIM2.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        \textbf{\(f_{\mathrm{ref}}\)} &
+        \textbf{Số chu kỳ} &
+        \textbf{\(f_{s,\mathrm{meas}}\)} &
+        \textbf{Sai số ppm} &
+        \textbf{Jitter/ghi chú}\\
+        \hline
+        1 kHz & \pending & \pending & \pending & \pending\\
+        10 kHz & \pending & \pending & \pending & \pending\\
+        50 kHz & \pending & \pending & \pending & \pending\\
+        100 kHz & \pending & \pending & \pending & \pending\\
+        250 kHz & \pending & \pending & \pending & \pending\\
+        \hline
+    \end{tabular}
+    \caption{Kết quả benchmark tốc độ lấy mẫu và timing.}
+    \label{tab:sample_rate_results}
+\end{table}
+
+\subsection{Đo channel-to-channel skew}
+
+\subsubsection{Định nghĩa và setup}
+
+Cùng một output được chia tới cả tám đầu nối bằng dây cùng loại và chiều dài
+gần bằng nhau. Tín hiệu phải đi qua đúng tám điện trở và tám kênh 74HC245N.
+Đo riêng cạnh lên/xuống tại 1, 10, 50, 100 và 250 kHz, tối thiểu 10.000 cạnh
+mỗi loại. Reference instrument cần sample rate ít nhất 100 MSa/s nếu muốn
+định lượng dưới \(1\,\mu s\).
+
+Với edge thứ \(k\):
+
+\begin{equation}
+    \importantformula{
+        \begin{aligned}
+        \Delta n_{ij}[k] &= n_j[k]-n_i[k],\\
+        skew_{ij}[k] &= \Delta n_{ij}[k]\times1\,\mu\mathrm{s}
+        \end{aligned}
+    }
+\end{equation}
+
+Mỗi cặp báo cáo tỷ lệ cùng sample, min, max, median, mean, standard
+deviation, P95 và P99 cho rising/falling riêng. Kết quả ``0 sample'' chỉ
+chứng minh skew quan sát nhỏ hơn khoảng một sample, không chứng minh skew vật
+lý bằng 0.
+
+\subsubsection{Ma trận kết quả}
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{3.2pt}
+    \begin{tabular}{|c|c|c|c|c|c|c|c|c|}
+        \hline
+        & CH1 & CH2 & CH3 & CH4 & CH5 & CH6 & CH7 & CH8\\
+        \hline
+        CH1 & -- & \pending & \pending & \pending & \pending & \pending & \pending & \pending\\
+        CH2 &  & -- & \pending & \pending & \pending & \pending & \pending & \pending\\
+        CH3 &  &  & -- & \pending & \pending & \pending & \pending & \pending\\
+        CH4 &  &  &  & -- & \pending & \pending & \pending & \pending\\
+        CH5 &  &  &  &  & -- & \pending & \pending & \pending\\
+        CH6 &  &  &  &  &  & -- & \pending & \pending\\
+        CH7 &  &  &  &  &  &  & -- & \pending\\
+        CH8 &  &  &  &  &  &  &  & --\\
+        \hline
+    \end{tabular}
+    \caption{Ma trận 28 cặp channel skew; mỗi ô liên kết tới thống kê
+    rising/falling theo session.}
+    \label{tab:skew_matrix}
+\end{table}
+
+Để tách nguồn sai lệch, nhóm lặp phép đo sau khi đổi dây giữa hai kênh, đổi
+mapping đầu nối, đổi channel tham chiếu và đo trước/sau tầng 74HC245N ở mức
+3,3 V an toàn. Sai lệch đi theo dây cho thấy ảnh hưởng dây/probe; sai lệch đi
+theo channel cho thấy ảnh hưởng tầng đệm/layout.
+
+\subsection{Đo response latency UART, I2C và SPI}
+
+\subsubsection{Mốc đo}
+
+\begin{itemize}
+    \item \textbf{UART}: \(t_0\) là kết thúc stop bit cuối của request;
+          \(t_1\) là start bit đầu của response.
+    \item \textbf{I2C}: \(t_0\) là STOP của write bốn byte;
+          \(t_1\) là START của read bốn byte.
+    \item \textbf{SPI}: đo CS falling tới SCK đầu, thời lượng frame và
+          alignment MISO so với cạnh lấy mẫu mode 0.
+\end{itemize}
+
+Mỗi giao thức chạy tối thiểu 10.000 transaction, ba session flash/reset độc
+lập và 60 s warm-up. Báo cáo min/max, median, P95, P99 và standard deviation.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabular}{|l|c|c|c|c|c|}
+        \hline
+        \textbf{Đại lượng} & \textbf{N} & \textbf{P50} & \textbf{P95} &
+        \textbf{P99} & \textbf{Min--Max}\\
+        \hline
+        UART response, as-is & \pending & \pending & \pending & \pending & \pending\\
+        UART response, nhận đúng 8 byte & \pending & \pending & \pending & \pending & \pending\\
+        I2C STOP \(\rightarrow\) read START & \pending & \pending & \pending & \pending & \pending\\
+        SPI CS\(\downarrow\rightarrow\)SCK đầu & \pending & \pending & \pending & \pending & \pending\\
+        SPI frame duration & \pending & \pending & \pending & \pending & \pending\\
+        \hline
+    \end{tabular}
+    \caption{Kết quả response latency của testbench.}
+    \label{tab:protocol_latency}
+\end{table}
+
+UART được chạy hai cấu hình: as-is để phản ánh source hiện tại và benchmark
+build nhận đúng 8 byte để tách timeout khỏi response latency. I2C dự kiến có
+thành phần chủ động khoảng 20 ms; SPI có delay 2 ms và jitter theo slave
+poll 1 ms. Các giá trị này là giả thuyết từ code, không điền vào bảng kết quả
+trước khi đo.
+
+\subsection{Đo acquisition latency và DMA batching}
+
+Firmware benchmark toggle một debug GPIO trong callback Half/Full. Thiết bị
+tham chiếu đồng thời đo cạnh input và debug pulse. Nếu cạnh nằm tại vị trí
+\(p\) trong half-buffer thì thời gian chờ lý thuyết tới callback là
+
+\begin{equation}
+    \importantformula{
+        T_{\mathrm{batch,expected}}
+        =\frac{5000-p}{10^6}
+    }
+\end{equation}
+
+Phần dư
+
+\begin{equation}
+    \importantformula{
+        T_{\mathrm{callback,overhead}}
+        =T_{\mathrm{input\rightarrow callback}}
+        -T_{\mathrm{batch,expected}}
+    }
+\end{equation}
+
+cho phép tách batching khỏi overhead callback/IRQ. Quét cạnh qua nhiều vị
+trí để xác nhận phân bố 0--5 ms và đo Half/Full riêng.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|c|c|}
+        \hline
+        \textbf{Callback} & \textbf{N} & \textbf{Batch min} &
+        \textbf{Batch max} & \textbf{Overhead P99}\\
+        \hline
+        DMA Half & \pending & \pending & \pending & \pending\\
+        DMA Full & \pending & \pending & \pending & \pending\\
+        \hline
+    \end{tabular}
+    \caption{Kết quả acquisition latency và DMA batching.}
+    \label{tab:dma_latency}
+\end{table}
+
+\subsection{USB throughput và tính toàn vẹn dữ liệu}
+
+\subsubsection{Instrumentation bắt buộc}
+
+Build benchmark cần thêm sequence cho từng block, sample counter và bộ đếm
+tổng block. Firmware cũng phải đếm \texttt{USBD\_BUSY}/transmit fail; parser
+host phát hiện block thiếu, lặp hoặc đảo thứ tự. Không có metadata này, quan
+sát waveform liên tục không đủ chứng minh zero loss.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabular}{|l|l|c|}
+        \hline
+        \textbf{Case} & \textbf{Pattern/tải} & \textbf{Thời lượng}\\
+        \hline
+        Idle & Tất cả kênh ổn định & 60 s\\
+        Low activity & PWM 10 kHz một kênh & 60 s\\
+        Protocol mix & UART + I2C + SPI & 5 phút\\
+        Worst toggle & Nhiều bit đổi nhanh & 5 phút\\
+        Soak & Protocol mix hoặc worst case & \(\ge10\) phút\\
+        \hline
+    \end{tabular}
+    \caption{Ma trận tải cho benchmark USB và data integrity.}
+    \label{tab:usb_cases}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|c|c|}
+        \hline
+        \textbf{Case} & \textbf{Throughput} & \textbf{BUSY} &
+        \textbf{Seq. gap} & \textbf{Mẫu thiếu} & \textbf{Loss rate}\\
+        \hline
+        Idle & \pending & \pending & \pending & \pending & \pending\\
+        Low activity & \pending & \pending & \pending & \pending & \pending\\
+        Protocol mix & \pending & \pending & \pending & \pending & \pending\\
+        Worst toggle & \pending & \pending & \pending & \pending & \pending\\
+        Soak & \pending & \pending & \pending & \pending & \pending\\
+        \hline
+    \end{tabular}
+    \caption{Kết quả USB throughput và data integrity.}
+    \label{tab:usb_results}
+\end{table}
+
+Test được lặp với USB trực tiếp/qua hub, ít nhất hai cáp và các trạng thái app
+bình thường, Freeze, decode và export. Raw payload luôn một byte/sample nên
+activity không làm thay đổi băng thông firmware; pattern chủ yếu ảnh hưởng
+tải decoder/plot và khả năng phát hiện lỗi.
+
+\subsection{Latency và hiệu năng ứng dụng PC}
+
+Host được instrument bằng \texttt{time.perf\_counter\_ns()} tại các mốc:
+
+\begin{itemize}
+    \item \(t_{\mathrm{read}}\): ngay sau \texttt{serial.read};
+    \item \(t_{\mathrm{slot,in/out}}\): đầu và cuối callback nhận chunk;
+    \item \(t_{\mathrm{plot,in/out}}\): đầu và cuối cập nhật waveform;
+    \item \(t_{\mathrm{decode,in/out}}\): đầu và cuối decode.
+\end{itemize}
+
+\begin{align}
+T_{\mathrm{worker\rightarrow slot}} &=
+t_{\mathrm{slot,in}}-t_{\mathrm{read}},\\
+T_{\mathrm{unpack}} &=
+t_{\mathrm{slot,out}}-t_{\mathrm{slot,in}},\\
+T_{\mathrm{plot}} &=
+t_{\mathrm{plot,out}}-t_{\mathrm{plot,in}},\\
+T_{\mathrm{decode}} &=
+t_{\mathrm{decode,out}}-t_{\mathrm{decode,in}}.
+\end{align}
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.5pt}{13.5pt}\selectfont
+    \begin{tabularx}{\textwidth}{|c|c|p{3cm}|Y|}
+        \hline
+        \textbf{Buffer} & \textbf{Viewport} & \textbf{Analyzer} &
+        \textbf{Điều kiện}\\
+        \hline
+        100 k & 2 k & none & Live, chưa rollover\\
+        5 M & 2 k & none & Buffer đầy/rollover\\
+        5 M & 20 k & none & Zoom out\\
+        5 M & 2 k & UART & Manual decode\\
+        5 M & 2 k & UART+I2C+SPI & Multi-analyzer\\
+        5 M & 2 k & all detected & Data Table/Search\\
+        \hline
+    \end{tabularx}
+    \caption{Ma trận benchmark hiệu năng ứng dụng PC.}
+    \label{tab:pc_benchmark_matrix}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|c|c|}
+        \hline
+        \textbf{Case} & \textbf{CPU} & \textbf{RAM} &
+        \textbf{Plot P95} & \textbf{Decode P95} & \textbf{Host visible P95}\\
+        \hline
+        100k/2k/none & \pending & \pending & \pending & \pending & \pending\\
+        5M/2k/none & \pending & \pending & \pending & \pending & \pending\\
+        5M/20k/none & \pending & \pending & \pending & \pending & \pending\\
+        5M/2k/UART & \pending & \pending & \pending & \pending & \pending\\
+        5M/2k/UART+I2C+SPI & \pending & \pending & \pending & \pending & \pending\\
+        5M/2k/all & \pending & \pending & \pending & \pending & \pending\\
+        \hline
+    \end{tabular}
+    \caption{Kết quả benchmark latency và tài nguyên của ứng dụng PC.}
+    \label{tab:pc_results}
+\end{table}
+
+Microbenchmark sơ bộ trên một máy kiểm tra ghi nhận việc nạp 5 triệu sample
+khoảng 51,31 ms và rollover thêm 16.384 sample khoảng 3,84 ms. Do chưa gắn
+cấu hình máy và không đo trong vòng lặp GUI thật, các số này chỉ dùng để
+thiết kế benchmark, không thay thế Bảng~\ref{tab:pc_results}.
+
+\subsection{Latency end-to-end}
+
+Stream production hiện không có timestamp/sequence và MCU không dùng chung
+epoch với PC. Vì vậy không thể đo chính xác physical-edge-to-GUI chỉ từ raw
+capture. Có hai phương án:
+
+\begin{enumerate}
+    \item đo riêng physical edge tới DMA callback bằng reference instrument,
+          callback tới host bằng frame benchmark có timestamp/sequence, rồi
+          host receive tới plot bằng \texttt{perf\_counter\_ns()};
+    \item xây dựng cơ chế sync hai chiều: PC gửi lệnh, MCU timestamp và toggle
+          GPIO, ước lượng offset từ nhiều round-trip rồi gắn timestamp MCU
+          vào frame sample.
+\end{enumerate}
+
+Nếu chưa thực hiện một trong hai phương án, báo cáo chỉ công bố GUI refresh
+interval hoặc estimated latency theo mô hình
+(\ref{eq:latency_model}), không công bố một số end-to-end tuyệt đối.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.9cm}|p{3.5cm}|Y|}
+        \hline
+        \textbf{Thành phần} & \textbf{Biên suy ra từ cấu hình} &
+        \textbf{Kết quả đo}\\
+        \hline
+        Tầng input 74HC245N & cỡ ns, phụ thuộc VCC/tải & \pending\\
+        Lượng tử hóa sample & \(0\)--\(1\,\mu s\) & \pending\\
+        DMA half-buffer & khoảng 0--5 ms & \pending\\
+        USB/host read & chưa xác định & \pending\\
+        Qt queue & chưa xác định & \pending\\
+        GUI refresh phase & khoảng 0--33 ms & \pending\\
+        Real-time decode phase & 0--500 ms + decode, tắt mặc định & \pending\\
+        \hline
+    \end{tabularx}
+    \caption{Ngân sách latency: giá trị suy ra và cột chờ đo.}
+    \label{tab:latency_budget}
+\end{table}
+
+\subsection{Độ không đảm bảo của phép đo}
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.7pt}{13.8pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{4.1cm}|Y|}
+        \hline
+        \textbf{Nguồn uncertainty} & \textbf{Cách kiểm soát}\\
+        \hline
+        Lượng tử hóa \(1\,\mu s\)
+        & Báo cáo theo sample; dùng reference instrument cho kết quả dưới
+          một sample.\\
+        \hline
+        Timebase/probe tham chiếu
+        & Ghi spec/calibration; deskew probe và ghi residual.\\
+        \hline
+        Dây và propagation
+        & Dùng dây bằng nhau, cable swap và ghi chiều dài.\\
+        \hline
+        74HC245N + \(200\,\Omega\)
+        & Đo trước/sau buffer; rising/falling riêng; đổi mapping channel.\\
+        \hline
+        Ngưỡng/rise time
+        & Ghi biên độ nguồn và đo chất lượng cạnh bằng Oscilloscope.\\
+        \hline
+        RTOS tick 1 ms
+        & Thu nhiều transaction, báo percentile, không coi
+          \texttt{osDelay} là thời gian tuyệt đối.\\
+        \hline
+        DMA batching/USB scheduling
+        & Tách bằng debug GPIO, sequence và timestamp benchmark.\\
+        \hline
+        Host scheduler/GUI timer
+        & Chạy nhiều session, ghi cấu hình PC và báo P50/P95/P99.\\
+        \hline
+    \end{tabularx}
+    \caption{Ngân sách độ không đảm bảo và biện pháp kiểm soát.}
+    \label{tab:uncertainty_budget}
+\end{table}
+
+\subsection{Thảo luận các giới hạn hiện tại}
+
+\begin{enumerate}
+    \item Firmware bỏ qua \texttt{USBD\_BUSY}, không retry và không có
+          sequence/timestamp; chưa thể chứng minh zero loss.
+    \item Raw payload 1 MB/s chiếm phần lớn headroom của USB FS CDC.
+    \item DMA truyền trực tiếp buffer circular; cần xác nhận USB hoàn tất
+          trước khi DMA quay lại nửa tương ứng.
+    \item Freeze bỏ chunk mới thay vì chỉ khóa viewport.
+    \item Soft trigger là hậu xử lý trên PC, không dừng phần cứng tại cạnh.
+    \item SPI \(281{,}25\,\mathrm{kHz}\) chỉ có khoảng 3,56 sample/clock.
+    \item UART master yêu cầu 10 byte trong khi slave trả 8 byte.
+    \item Prescaler SPI trong \texttt{.ioc} và \texttt{main.c} chưa đồng bộ.
+    \item Real-time decode và các sửa trigger/export ngày 19/07 mới qua kiểm
+          tra tĩnh, cần integration test runtime.
+    \item Dải điện áp input, mapping, DIR và
+          \(\overline{\mathrm{OE}}\) chưa được xác nhận đầy đủ.
+\end{enumerate}
+
+Các giới hạn này không phủ nhận các chức năng đã chạy, nhưng xác định phạm
+vi kết luận có thể đưa ra. Chúng cũng là cơ sở cho hướng phát triển ở phần
+kết luận.
+
+\subsection{Tiêu chí hoàn thành đánh giá}
+
+Benchmark được xem là hoàn thành khi có ít nhất ba session độc lập, raw/log
+gốc, script phân tích, định nghĩa \(t_0/t_1\) cho mọi latency, percentile và
+uncertainty. Dropped sample phải được kiểm tra bằng sequence. Kết quả dưới
+\(1\,\mu s\) phải đến từ thiết bị tham chiếu đủ nhanh. Mọi con số trong báo
+cáo cuối phải truy ngược được về \texttt{session\_id}, không chỉ dựa vào ảnh
+waveform.
+
+\clearpage

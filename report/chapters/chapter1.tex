@@ -1,0 +1,273 @@
+\reportchapter{1}{CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ NỀN TẢNG}
+
+\subsection{Khái niệm và vai trò của Logic Analyzer}
+
+Logic Analyzer là thiết bị thu nhận nhiều tín hiệu số theo cùng trục thời
+gian. Điện áp đầu vào được phân loại thành mức thấp hoặc mức cao theo ngưỡng
+logic; kết quả được lưu dưới dạng chuỗi bit thay vì các mẫu biên độ liên tục.
+Đặc điểm này cho phép tăng số kênh và độ sâu bản ghi, đồng thời tạo đầu vào
+phù hợp cho các bộ giải mã giao thức.
+
+Ba nhóm chức năng chính của Logic Analyzer là:
+
+\begin{itemize}
+    \item \textbf{quan sát đa kênh}: so sánh quan hệ thời gian giữa các đường
+          dữ liệu, clock và điều khiển;
+    \item \textbf{đo timing}: xác định cạnh, pulse width, period, frequency,
+          duty cycle và độ trễ giữa các sự kiện;
+    \item \textbf{phân tích giao thức}: chuyển chuỗi mức logic thành frame,
+          byte, địa chỉ và trạng thái ACK/NACK hoặc lỗi định dạng.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \fontsize{11.5pt}{15pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.2cm}|Y|Y|}
+        \hline
+        \textbf{Tiêu chí} & \textbf{Logic Analyzer} & \textbf{Oscilloscope}\\
+        \hline
+        Đại lượng thu nhận
+        & Trạng thái logic rời rạc theo ngưỡng.
+        & Điện áp biến thiên liên tục theo thời gian.\\
+        \hline
+        Điểm mạnh
+        & Nhiều kênh, bản ghi dài, trigger số và giải mã giao thức.
+        & Băng thông analog, biên độ, nhiễu, overshoot, rise/fall time.\\
+        \hline
+        Hạn chế
+        & Không mô tả đầy đủ chất lượng analog và phụ thuộc ngưỡng logic.
+        & Số kênh thường ít hơn và dữ liệu dài nhiều kênh tốn bộ nhớ.\\
+        \hline
+        Vai trò trong đề tài
+        & Sản phẩm cần xây dựng.
+        & Thiết bị tham chiếu để đo clock, cạnh và skew dưới \(1\,\mu s\).\\
+        \hline
+    \end{tabularx}
+    \caption{So sánh vai trò của Logic Analyzer và Oscilloscope.}
+    \label{tab:la_vs_scope}
+\end{table}
+
+\subsection{Lấy mẫu tín hiệu số}
+
+\subsubsection{Lấy mẫu đồng bộ và bất đồng bộ}
+
+Ở chế độ state analysis, thiết bị dùng clock của DUT để chụp trạng thái bus.
+Ở chế độ timing analysis, thiết bị dùng clock nội độc lập và lấy mẫu theo
+chu kỳ đều. Đề tài sử dụng cách thứ hai: TIM2 tạo sự kiện mỗi
+\(1\,\mu\mathrm{s}\), còn DMA đọc đồng thời byte thấp của
+\texttt{GPIOA->IDR}.
+
+Với cạnh bất đồng bộ so với clock lấy mẫu, thời điểm cạnh được lượng tử hóa
+vào một chỉ số nguyên. Nếu \(n_e\) là sample đầu tiên sau cạnh và \(f_s\) là
+tốc độ lấy mẫu thì timestamp do thiết bị gán là
+
+\begin{equation}
+    \hat{t}_e = \frac{n_e}{f_s}.
+\end{equation}
+
+Sai số pha do lượng tử hóa nằm xấp xỉ trong khoảng từ 0 đến một chu kỳ mẫu.
+Với \(f_s=1\,\mathrm{MHz}\), thiết bị có độ phân giải thô
+\(\Delta t_s=1\,\mu\mathrm{s}\). Hai cạnh thực cách nhau dưới một sample có
+thể được ghi cùng vị trí hoặc lệch một vị trí tùy pha.
+
+\subsubsection{Nyquist và điều kiện thực tế khi giải mã}
+
+Định lý lấy mẫu đặt điều kiện lý tưởng
+
+\begin{equation}
+    \importantformula{f_s > 2f_{\max}}
+    \label{eq:nyquist}
+\end{equation}
+
+để tránh aliasing đối với tín hiệu giới hạn băng thông
+\cite{shannon1949}. Tuy nhiên, điều kiện này không đủ để bảo đảm giải mã bus
+số. Decoder còn phải nhận ra cạnh, xác định tâm bit và chịu sai số clock.
+Trong thực tế, 4--8 sample trên một bit hoặc chu kỳ clock là mục tiêu an toàn
+hơn cho một bộ giải mã bằng phần mềm.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Tín hiệu trong testbench} & \textbf{Tốc độ} &
+        \textbf{Số sample/bit hoặc chu kỳ}\\
+        \hline
+        UART & \(115200\,\mathrm{baud}\) & \(8{,}68\)\\
+        I2C & \(100\,\mathrm{kHz}\) & \(10\)\\
+        SPI theo \texttt{main.c} & \(281{,}25\,\mathrm{kHz}\) & \(3{,}56\)\\
+        PWM tự kiểm tra & \(10\,\mathrm{kHz}\) & \(100\)\\
+        \hline
+    \end{tabular}
+    \caption{Mật độ mẫu lý thuyết tại \(1\,\mathrm{MSa/s}\).}
+    \label{tab:samples_per_period}
+\end{table}
+
+SPI hiện nằm dưới mức 4 sample/clock, vì vậy có thể quan sát nhưng không nên
+dùng cấu hình này để tuyên bố decode tin cậy nếu chưa so sánh với thiết bị
+tham chiếu hoặc giảm SCK.
+
+\subsection{Bộ đệm, DMA và truyền dòng dữ liệu}
+
+DMA cho phép ngoại vi chuyển dữ liệu giữa thanh ghi và RAM mà không yêu cầu
+CPU thực hiện từng lần đọc. Trên STM32F103, sự kiện update của TIM2 có thể
+kích một kênh DMA; mỗi lần kích, byte thấp của thanh ghi GPIO được ghi vào
+RAM. Kiến trúc này giảm jitter do vòng lặp phần mềm và bảo đảm tám bit được
+thu trong cùng một lần đọc \cite{stm32rm0008}.
+
+Buffer vòng có kích thước 10.000 byte được chia thành hai nửa 5.000 byte.
+Tại \(1\,\mathrm{MSa/s}\):
+
+\begin{equation}
+    \importantformula{
+        T_{\mathrm{half}} =
+        \frac{5000\ \mathrm{sample}}{10^6\ \mathrm{sample/s}}
+        = 5\,\mathrm{ms}
+    }
+\end{equation}
+
+Một sample có thể phải chờ từ gần 0 đến gần 5 ms trước khi nửa buffer tương
+ứng đầy. Đây là độ trễ batching, không phải sai số timestamp của quá trình
+lấy mẫu. Thiết kế ping-pong chỉ an toàn khi nửa đang truyền hoàn tất trước
+khi DMA quay lại ghi đè và khi phần mềm xử lý đúng trạng thái bận của USB.
+
+\noindent\begin{minipage}{\textwidth}
+Mỗi sample chứa tám kênh nhưng chỉ chiếm một byte, do đó raw payload yêu cầu
+
+\begin{equation}
+    \importantformula{
+        R_{\mathrm{raw}}
+        = 10^6\ \mathrm{sample/s}\times1\ \mathrm{byte/sample}
+        = 1\,\mathrm{MB/s}=8\,\mathrm{Mbit/s}
+    }
+\end{equation}
+\end{minipage}
+
+USB Full-Speed có tốc độ signaling 12 Mbit/s, nhưng payload CDC thực tế thấp
+hơn do packet header, frame scheduling, driver và queue
+\cite{usb20,stm32usb}. Bởi vậy, băng thông phải được đo bằng sequence number
+và bộ đếm \texttt{USBD\_BUSY}, không thể suy ra chỉ từ con số 12 Mbit/s.
+
+\subsection{Các giao thức được hỗ trợ}
+
+\subsubsection{UART}
+
+UART là giao thức bất đồng bộ. Đường truyền ở trạng thái idle cao; một frame
+phổ biến gồm một start bit thấp, 5--9 data bit, parity tùy chọn và một hoặc
+nhiều stop bit cao. Vì không có clock chung, decoder phải biết hoặc ước lượng
+baud rate, tìm start bit và lấy mẫu gần tâm mỗi bit.
+
+Với cấu hình 8N1, một byte chiếm 10 bit trên dây. Thời gian truyền \(N\) byte
+tại baud rate \(B\) là
+
+\begin{equation}
+    T_{\mathrm{UART}}=\frac{10N}{B}.
+\end{equation}
+
+\subsubsection{I2C}
+
+I2C dùng hai đường open-drain SDA và SCL, cần điện trở kéo lên ngoài phù hợp
+\cite{i2cspec}. START xuất hiện khi SDA chuyển cao xuống thấp trong khi SCL
+cao; STOP là chuyển thấp lên cao trong khi SCL cao. Dữ liệu ổn định ở pha
+SCL cao, truyền MSB trước và mỗi byte có bit ACK/NACK thứ chín. Decoder phải
+phân biệt địa chỉ, hướng read/write, dữ liệu, repeated START và frame chưa
+hoàn chỉnh.
+
+\subsubsection{SPI}
+
+SPI dùng SCK, MOSI, MISO và CS. Dữ liệu có thể truyền full-duplex; cạnh dịch
+và cạnh lấy mẫu phụ thuộc CPOL/CPHA, tạo bốn mode. Decoder của đề tài hỗ trợ
+mode 0--3, thứ tự MSB/LSB và word từ 4 đến 32 bit. Testbench dùng mode 0,
+8 bit, MSB trước và CS active-low.
+
+\subsubsection{I2S}
+
+I2S là giao thức truyền audio số đồng bộ dùng serial clock, word select và
+serial data. Decoder PC hỗ trợ chuẩn I2S và left-justified với word size
+8--32 bit. Testbench STM32 hiện không sinh I2S, vì vậy giao thức này mới được
+xác minh bằng unit/smoke test phần mềm chứ chưa có kết quả phần cứng của
+testbench.
+
+\subsection{Công nghệ nền tảng}
+
+\begin{table}[H]
+    \centering
+    \fontsize{11.5pt}{15pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.4cm}|Y|Y|}
+        \hline
+        \textbf{Công nghệ} & \textbf{Vai trò} & \textbf{Lý do sử dụng}\\
+        \hline
+        STM32F103C8T6
+        & MCU của board đo và hai board testbench.
+        & Cortex-M3 72 MHz, GPIO theo port, Timer, DMA và USB FS device
+          \cite{stm32datasheet}.\\
+        \hline
+        STM32 HAL/CubeMX
+        & Khởi tạo clock, GPIO, Timer, DMA, USB và các peripheral testbench.
+        & Đồng bộ cấu hình ngoại vi và rút ngắn thời gian triển khai.\\
+        \hline
+        FreeRTOS
+        & Chạy ba task UART/I2C/SPI trên master và slave.
+        & Tạo các transaction độc lập và quan sát ảnh hưởng scheduling
+          \cite{freertos}.\\
+        \hline
+        Mạch bảo vệ 74HC245N
+        & Đệm tám đường tín hiệu trước PA0--PA7.
+        & Tám kênh không đảo, ngõ ra ba trạng thái; DIR chọn chiều và
+          \(\overline{\mathrm{OE}}\) cho phép cách ly bus \cite{sn74hc245}.\\
+        \hline
+        Python + PyQt5
+        & Giao diện, worker đọc serial, điều phối interaction.
+        & Phát triển nhanh, signal/slot và hỗ trợ đa nền tảng.\\
+        \hline
+        NumPy + pyqtgraph
+        & Lưu dữ liệu kênh và render waveform.
+        & Xử lý mảng hiệu quả và hiển thị viewport thay vì toàn capture.\\
+        \hline
+    \end{tabularx}
+    \caption{Các công nghệ nền tảng của hệ thống.}
+    \label{tab:platforms}
+\end{table}
+
+\subsection{Các đại lượng đánh giá và mô hình latency}
+
+Các khái niệm sau phải được tách biệt:
+
+\begin{itemize}
+    \item \textbf{channel skew}: chênh lệch thời điểm quan sát cùng một cạnh
+          vật lý trên hai kênh;
+    \item \textbf{response latency}: thời gian từ sự kiện request đến sự kiện
+          response của DUT;
+    \item \textbf{pipeline latency}: thời gian sự kiện đi qua thiết bị đo,
+          USB, host và giao diện;
+    \item \textbf{timing error}: sai số period/timestamp so với thiết bị tham
+          chiếu;
+    \item \textbf{data integrity}: sample hoặc block có bị mất, lặp hay đảo
+          thứ tự hay không.
+\end{itemize}
+
+Mô hình tổng quát của latency hiển thị là
+
+\begin{equation}
+    \importantformula{
+        \begin{aligned}
+        T_{\mathrm{total}}={}&T_{\mathrm{source}}
+        +T_{\mathrm{input}}
+        +T_{\mathrm{quantization}}
+        +T_{\mathrm{DMA}}\\
+        &+T_{\mathrm{USB}}
+        +T_{\mathrm{host}}
+        +T_{\mathrm{Qt}}
+        +T_{\mathrm{GUI}}
+        +T_{\mathrm{decode}}
+        \end{aligned}
+    }
+    \label{eq:latency_model}
+\end{equation}
+
+Mỗi thành phần có cơ chế khác nhau: trễ input ở mức nano giây đến phần nhỏ
+của micro giây, lượng tử hóa ở mức một sample, DMA batching ở mức mili giây,
+còn GUI và decode phụ thuộc timer cùng tải máy tính. Chương 4 xây dựng phép
+đo riêng cho từng nhóm thay vì gộp chúng thành một con số ``latency giữa các
+kênh''.
+
+\clearpage

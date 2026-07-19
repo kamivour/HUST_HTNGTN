@@ -1,0 +1,29 @@
+# Local source snapshots supplied outside the main project
+/src/Logic-Analyzer_backup/
+/src/update_ref/
+
+# Python caches
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+
+# LaTeX intermediate files (keep the generated report PDF)
+/report/*.aux
+/report/*.bbl
+/report/*.bcf
+/report/*.blg
+/report/*.fdb_latexmk
+/report/*.fls
+/report/*.lof
+/report/*.log
+/report/*.lot
+/report/*.out
+/report/*.run.xml
+/report/*.synctex.gz
+/report/*.toc
+/report/build*.log
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db

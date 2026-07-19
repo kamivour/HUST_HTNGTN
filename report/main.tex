@@ -1,0 +1,143 @@
+\documentclass{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage[
+    paperheight=29.7cm,
+    paperwidth=21cm,
+    right=2cm,
+    left=3cm,
+    top=2cm,
+    bottom=2.5cm
+]{geometry}
+
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{physics}
+\usepackage{mathptmx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta,fit}
+
+\usepackage{tocloft}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cfttoctitlefont}{\hfill\bfseries\Large}
+\renewcommand{\cftaftertoctitle}{\hfill\mbox{}}
+\renewcommand{\cftloftitlefont}{\hfill\bfseries\Large}
+\renewcommand{\cftafterloftitle}{\hfill\mbox{}}
+\renewcommand{\cftlottitlefont}{\hfill\bfseries\Large}
+\renewcommand{\cftafterlottitle}{\hfill\mbox{}}
+
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH ẢNH}
+\renewcommand{\listtablename}{DANH MỤC BẢNG}
+
+\usepackage{listings}
+\definecolor{codegray}{rgb}{0.4,0.4,0.4}
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codeblue}{rgb}{0,0,0.65}
+\definecolor{codebg}{rgb}{0.97,0.97,0.97}
+\definecolor{formulaBorder}{RGB}{43,78,156}
+\definecolor{formulaFill}{RGB}{239,243,252}
+\lstdefinestyle{codestyle}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{codegray},
+    numbers=left,
+    numberstyle=\tiny\color{codegray},
+    numbersep=8pt,
+    frame=single,
+    rulecolor=\color{black!30},
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=2,
+    showstringspaces=false,
+    captionpos=b,
+    columns=fullflexible,
+    keepspaces=true
+}
+\lstset{style=codestyle}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\codepath}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\pending}{\textit{Chờ đo}}
+\newcommand{\unknown}{\textit{Chưa xác nhận}}
+\newcommand{\importantformula}[1]{%
+    \begingroup
+    \setlength{\fboxsep}{8pt}%
+    \setlength{\fboxrule}{0.7pt}%
+    \fcolorbox{formulaBorder}{formulaFill}{$\displaystyle #1$}%
+    \endgroup
+}
+\newcommand{\reportplaceholder}[2][4cm]{%
+    \fbox{%
+        \begin{minipage}[c][#1][c]{0.88\textwidth}
+            \centering
+            \textbf{PLACEHOLDER}\\[0.3cm]
+            #2
+        \end{minipage}%
+    }%
+}
+\newcommand{\boardimagecell}[1]{%
+    \begin{minipage}[c][1.70cm][c]{1.45cm}
+        \centering
+        \IfFileExists{#1}{%
+            \includegraphics[
+                width=1.32cm,
+                height=1.45cm,
+                keepaspectratio
+            ]{#1}%
+        }{%
+            \fbox{%
+                \begin{minipage}[c][1.25cm][c]{1.05cm}
+                    \centering
+                    \scriptsize\textbf{MCU}\\[-0.05cm]
+                    \scriptsize Image
+                \end{minipage}%
+            }%
+        }%
+    \end{minipage}%
+}
+\newcommand{\reportchapter}[2]{%
+    \section*{\centering CHƯƠNG #1: #2}
+    \addcontentsline{toc}{section}{CHƯƠNG #1: #2}
+    \setcounter{subsection}{0}
+    \setcounter{subsubsection}{0}
+    \renewcommand{\thesubsection}{#1.\arabic{subsection}}
+}
+\newcommand{\reportfrontsection}[1]{%
+    \section*{\centering #1}
+    \addcontentsline{toc}{section}{#1}
+}
+
+\setlist[itemize]{itemsep=0.25em,topsep=0.4em}
+\setlist[enumerate]{itemsep=0.25em,topsep=0.4em}
+\setlength{\emergencystretch}{2em}
+\urlstyle{same}
+
+\begin{document}
+
+\input{chapters/frontmatter}
+\input{chapters/introduction}
+\input{chapters/chapter1}
+\input{chapters/chapter2}
+\input{chapters/chapter3}
+\input{chapters/chapter4}
+\input{chapters/conclusion}
+\input{chapters/references}
+
+\end{document}

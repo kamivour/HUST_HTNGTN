@@ -1,0 +1,386 @@
+\reportchapter{3}{TRIỂN KHAI VÀ TÍCH HỢP HỆ THỐNG}
+
+\subsection{Tổ chức source hiện hành}
+
+Báo cáo được đồng bộ theo snapshot tích hợp ngày 19/07/2026. Bốn khối source
+hiện hành nằm dưới \path{src/Logic-Analyzer/}, được chuyển qua Drive và không
+còn metadata Git; các commit ngày 15/07 chỉ đóng vai trò baseline lịch sử.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.7pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{3.2cm}|p{5.8cm}|Y|}
+        \hline
+        \textbf{Khối} & \textbf{Đường dẫn trong workspace} &
+        \textbf{Vai trò}\\
+        \hline
+        Firmware đo
+        & \shortstack[l]{\texttt{Logic-Analyzer-}\\\texttt{firmware/}}
+        & TIM2 + DMA đọc PA0--PA7, USB CDC.\\
+        \hline
+        Firmware master
+        & \shortstack[l]{\texttt{Logic-Analyzer-}\\\texttt{create-signal/}}
+        & FreeRTOS master UART/I2C/SPI.\\
+        \hline
+        Firmware slave
+        & \shortstack[l]{\texttt{Logic-Analyzer-}\\\texttt{receive-signal/}}
+        & FreeRTOS slave UART/I2C/SPI.\\
+        \hline
+        Ứng dụng PC
+        & \shortstack[l]{\texttt{Logic-Analyzer-}\\\texttt{logic-analyzer/}}
+        & Capture, waveform, timing, trigger, decode và export.\\
+        \hline
+    \end{tabularx}
+    \caption{Các khối source dùng để triển khai hệ thống.}
+    \label{tab:source_blocks}
+\end{table}
+
+Để một kết quả benchmark có thể tái lập, nhóm cần lưu source hash hoặc bản
+sao đóng băng, hash file ELF, thời điểm build và cấu hình \texttt{.ioc}.
+Việc tên thư mục giống nhau không đủ chứng minh hai binary là cùng phiên bản.
+
+\subsection{Triển khai firmware Logic Analyzer}
+
+\subsubsection{Khởi tạo Timer--DMA}
+
+Sau khi cấu hình clock, GPIO, DMA, TIM2 và USB, firmware đăng ký callback
+Half-Transfer/Transfer-Complete, khởi động DMA circular từ
+\texttt{GPIOA->IDR} tới buffer và cho phép TIM2 tạo DMA request. Listing
+dưới đây rút gọn trực tiếp từ source hiện hành.
+
+\begin{lstlisting}[
+    language=C,
+    caption={Khoi tao chuoi lay mau TIM2--DMA},
+    label={lst:dma_init}
+]
+#define LA_BUFFER_SIZE 10000
+uint8_t rx_buffer[LA_BUFFER_SIZE];
+
+HAL_DMA_RegisterCallback(
+    &hdma_tim2_up,
+    HAL_DMA_XFER_HALFCPLT_CB_ID,
+    DmaHalfTransferCallback);
+HAL_DMA_RegisterCallback(
+    &hdma_tim2_up,
+    HAL_DMA_XFER_CPLT_CB_ID,
+    DmaFullTransferCallback);
+
+HAL_DMA_Start_IT(
+    &hdma_tim2_up,
+    (uint32_t)&GPIOA->IDR,
+    (uint32_t)rx_buffer,
+    LA_BUFFER_SIZE);
+
+__HAL_TIM_ENABLE_DMA(&htim2, TIM_DMA_UPDATE);
+HAL_TIM_Base_Start(&htim2);
+\end{lstlisting}
+
+DMA cấu hình byte-to-byte nên chỉ byte thấp của IDR được ghi vào buffer:
+
+\begin{equation}
+    sample[k] =
+    \sum_{n=0}^{7}
+    \left(\mathrm{PA}_n[k]\ll n\right).
+\end{equation}
+
+Nhờ đó, tám kênh dùng chung một sample instant ở mức thanh ghi, không bị skew
+do CPU quét từng chân. Sai lệch quan sát còn lại đến từ đường dây, driver,
+tầng 74HC245N, ngưỡng GPIO và lượng tử hóa.
+
+\subsubsection{Callback và truyền USB CDC}
+
+Callback chỉ đặt hai cờ. Vòng lặp chính kiểm tra cờ và truyền nửa buffer
+tương ứng:
+
+\begin{lstlisting}[
+    language=C,
+    caption={Truyen tung nua buffer trong source hien tai},
+    label={lst:usb_current}
+]
+if (half_transfer_complete == 1) {
+    CDC_Transmit_FS(&rx_buffer[0], LA_BUFFER_SIZE / 2);
+    half_transfer_complete = 0;
+}
+
+if (full_transfer_complete == 1) {
+    CDC_Transmit_FS(
+        &rx_buffer[LA_BUFFER_SIZE / 2],
+        LA_BUFFER_SIZE / 2);
+    full_transfer_complete = 0;
+}
+\end{lstlisting}
+
+Listing~\ref{lst:usb_current} không kiểm tra giá trị trả về. Khi USB stack
+đang bận, \texttt{CDC\_Transmit\_FS()} có thể trả
+\texttt{USBD\_BUSY}; cờ vẫn bị xóa và block không được retry. Stream cũng
+không có sequence number hoặc timestamp. Vì vậy báo cáo không sử dụng cụm
+``đảm bảo không mất dữ liệu'' cho triển khai này trước khi benchmark.
+
+\subsubsection{PWM tự kiểm tra và USB re-enumeration}
+
+TIM3 Channel 3 tại PB0 được cấu hình 10 kHz, duty 50\%. Có thể loopback PB0
+vào một kênh để kiểm tra sơ bộ chu kỳ 100 sample. Phép này dùng cùng clock
+MCU nên phù hợp smoke test logic, nhưng không đánh giá được sai số HSE tuyệt
+đối.
+
+Trước \texttt{MX\_USB\_DEVICE\_Init()}, firmware kéo PA12 thấp 50 ms để
+host nhận biết disconnect/reconnect. Cơ chế này hỗ trợ quá trình phát triển
+và không tham gia vào pipeline capture sau khi thiết bị đã enumerate.
+
+\subsection{Triển khai firmware master}
+
+Master dùng STM32 HAL, FreeRTOS qua CMSIS-RTOS v1, clock 72 MHz và tick
+1 kHz. Ba task UART, I2C và SPI có mức ưu tiên BelowNormal; HAL transfer
+đang blocking.
+
+\subsubsection{UART master}
+
+USART1 dùng PA9 TX, PA10 RX, 115200 baud, 8N1. Mỗi transaction gửi chuỗi
+\texttt{HELLO\_SLAVE\textbackslash r\textbackslash n} dài 13 byte rồi gọi
+receive 10 byte với timeout 50 ms và chờ 100 ms.
+
+\begin{lstlisting}[
+    language=C,
+    caption={Transaction UART phia master},
+    label={lst:uart_master}
+]
+char tx_msg[] = "HELLO_SLAVE\r\n";
+uint8_t rx_buf[10];
+
+HAL_UART_Transmit(
+    &huart1, (uint8_t *)tx_msg, strlen(tx_msg), 100);
+HAL_UART_Receive(&huart1, rx_buf, 10, 50);
+osDelay(100);
+\end{lstlisting}
+
+Ở 8N1, thời gian wire lý thuyết của request là
+\(13\times10/115200\approx1{,}128\,\mathrm{ms}\). Slave trả 8 byte, tương
+ứng khoảng \(0{,}694\,\mathrm{ms}\). Do master yêu cầu 10 byte, thời gian
+task có thể bao gồm timeout và không được dùng trực tiếp làm response
+latency.
+
+\subsubsection{I2C master}
+
+I2C1 chạy 100 kHz trên PB6/PB7, địa chỉ slave 7-bit \texttt{0x40}. Master
+ghi \texttt{01 02 03 04}, chờ chủ động 20 ms để slave chuẩn bị và đọc bốn
+byte. Sau transaction, task chờ 150 ms. Code có DeInit/Init để phục hồi
+ngoại vi nhưng điều kiện hiện loại trừ \texttt{HAL\_ERROR} ở một số nhánh;
+cần sửa trước khi thống kê lỗi bus.
+
+\subsubsection{SPI master}
+
+SPI1 chạy master mode 0, 8 bit, MSB first; PA4 là CS điều khiển bằng GPIO,
+PA5 SCK, PA6 MISO và PA7 MOSI. Master kéo CS thấp, chờ 2 ms, trao đổi bốn
+byte \texttt{AA BB CC DD}, kéo CS cao và chờ 200 ms.
+
+\begin{lstlisting}[
+    language=C,
+    caption={Transaction SPI phia master},
+    label={lst:spi_master}
+]
+uint8_t tx_spi[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+uint8_t rx_spi[4];
+
+HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_RESET);
+osDelay(2);
+HAL_SPI_TransmitReceive(
+    &hspi1, tx_spi, rx_spi, 4, 100);
+HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
+osDelay(200);
+\end{lstlisting}
+
+\texttt{main.c} hiện chọn prescaler 256, suy ra SCK
+\(72/256=281{,}25\,\mathrm{kHz}\). File CubeMX vẫn ghi prescaler 64; nếu
+Generate Code mà chưa đồng bộ, cấu hình có thể quay lại 1,125 MHz.
+
+\subsection{Triển khai firmware slave}
+
+Slave dùng cùng clock/RTOS và chạy ba task BelowNormal.
+
+\begin{table}[H]
+    \centering
+    \fontsize{11pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{2cm}|p{3.1cm}|Y|Y|}
+        \hline
+        \textbf{Task} & \textbf{Receive} & \textbf{Response} &
+        \textbf{Đặc điểm triển khai}\\
+        \hline
+        UART
+        & 13 byte, timeout 200 ms
+        & \texttt{ACK\_OK\textbackslash r\textbackslash n}, 8 byte
+        & TX timeout 100 ms; loop delay 5 ms.\\
+        \hline
+        I2C
+        & 4 byte, timeout 500 ms
+        & NOT từng byte; khởi tạo \texttt{AA 55 12 34}
+        & TX timeout 50 ms; recovery DeInit/Init; loop 1 ms.\\
+        \hline
+        SPI
+        & 4 byte full-duplex khi CS thấp
+        & Đầu tiên \texttt{11 22 33 44}, sau đó \(rx+1\)
+        & Poll CS mỗi 1 ms; reset SPI nếu state không Ready.\\
+        \hline
+    \end{tabularx}
+    \caption{Hành vi ba task của firmware slave.}
+    \label{tab:slave_tasks}
+\end{table}
+
+Độ trễ phản hồi testbench chịu ảnh hưởng của blocking HAL call, tick
+FreeRTOS 1 ms và các \texttt{osDelay}. Đây là response latency của DUT
+kiểm thử, không phải channel skew của Logic Analyzer.
+
+\subsection{Đấu nối tích hợp ba board}
+
+Master và slave phải chung GND. UART TX/RX đấu chéo; I2C là bus dùng chung
+và cần pull-up ngoài; SPI dùng chung CS/SCK/MOSI/MISO. Tám đường bus được
+mắc song song tới tám đầu đo Logic Analyzer.
+
+\begin{table}[H]
+    \centering
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{2.0cm}|p{2.8cm}|p{2.8cm}|Y|}
+        \hline
+        \textbf{Tín hiệu} & \textbf{Master} & \textbf{Slave} &
+        \textbf{Kênh Logic Analyzer}\\
+        \hline
+        UART Master TX & PA9 TX & PA10 RX & \unknown\\
+        UART Slave TX & PA10 RX & PA9 TX & \unknown\\
+        I2C SCL & PB6 SCL & PB6 SCL & \unknown\\
+        I2C SDA & PB7 SDA & PB7 SDA & \unknown\\
+        SPI CS & PA4 GPIO out & PA4 GPIO in & \unknown\\
+        SPI SCK & PA5 SCK & PA5 SCK & \unknown\\
+        SPI MOSI & PA7 MOSI & PA7 MOSI & \unknown\\
+        SPI MISO & PA6 MISO & PA6 MISO & \unknown\\
+        GND & GND & GND & GND chung\\
+        \hline
+    \end{tabularx}
+    \caption{Đấu nối logic master--slave và trạng thái mapping kênh đo.}
+    \label{tab:wiring}
+\end{table}
+
+Bảng~\ref{tab:wiring} cố ý không tự gán CH1--CH8. Trước khi dùng Auto-Detect
+hoặc đưa số liệu vào Chương 4, cần đo continuity theo chuỗi đầu nối
+\(\rightarrow 200\,\Omega\rightarrow\) A/B 74HC245N
+\(\rightarrow\) PA0--PA7 và ghi lại mapping thật.
+
+\subsection{Triển khai ứng dụng PC}
+
+\subsubsection{Nhận và lưu dữ liệu}
+
+\texttt{SerialWorker} mở cổng CDC bằng pyserial, yêu cầu RX buffer hệ điều
+hành 1 MiB ở chế độ best effort, đọc tối đa 16.384 byte với timeout 50 ms
+và phát Qt signal. Baud 2.000.000 là line coding do host gửi cho CDC; nó
+không trực tiếp đặt tốc độ signaling của USB FS.
+
+Callback GUI nối chunk vào raw bytearray và unpack từng bit vào tám mảng
+NumPy. Buffer tối đa 5.000.000 sample; khi đầy, phần đầu được dịch để nhận
+dữ liệu mới. Freeze hiện làm callback return ngay, vì vậy chunk đến lúc
+Freeze bị bỏ qua thay vì chỉ đóng băng khung nhìn.
+
+\subsubsection{Waveform, marker và hover timing}
+
+pyqtgraph chỉ render vùng quan sát thay vì toàn bộ capture. Zoom/pan và
+scrollbar thay đổi viewport. Marker cho phép đặt tối đa hai mốc; delta thời
+gian tự đổi đơn vị. Khi di chuột, app tìm các cạnh bao quanh vị trí con trỏ,
+vẽ span và hiển thị mức logic cùng pulse width; chu kỳ, tần số và duty cycle
+được tính khi tìm đủ cạnh liên quan. Tìm kiếm được giới hạn trong
+\(\pm50.000\) sample để tránh quét toàn bộ buffer tại mỗi mouse move.
+
+\subsubsection{Soft trigger}
+
+Người dùng nhập pattern tám kênh với các trạng thái don't-care, mức logic
+hoặc cạnh. App tìm pattern trong raw buffer, đặt marker trigger, pan tới hit
+và có thể Freeze. Trigger chạy sau khi mẫu đã tới PC; firmware không dừng
+DMA và không lưu pre-trigger ở mức thiết bị. Do đó chức năng phải được gọi
+đúng là \textbf{soft trigger hậu xử lý}, không phải hardware trigger.
+
+\subsubsection{Decode, Data Table và export}
+
+\texttt{AnalyzerService} quản lý nhiều analyzer instance. Người dùng có thể
+Auto-Detect hoặc tạo cấu hình thủ công. Kết quả decode được vẽ annotation và
+đưa vào Data Table cạnh waveform; chức năng search lọc frame và click vào
+row để nhảy đến sample tương ứng.
+
+Module export hỗ trợ:
+
+\begin{itemize}
+    \item decoded CSV: mỗi dòng chứa protocol, timestamp, duration, type,
+          value, summary và error;
+    \item decoded JSON: metadata cùng toàn bộ result/frame/annotation;
+    \item raw CSV: timestamp và mức của từng kênh;
+    \item raw VCD: phục vụ mở bằng công cụ waveform tương thích.
+\end{itemize}
+
+Demo mode không có raw capture bytearray từ serial. Vì vậy adapter
+\texttt{\_raw\_data\_\allowbreak bytes()} đóng gói tám mảng channel thành
+một byte cho mỗi sample trước khi trigger, decode hoặc export. Các sửa đổi
+tích hợp ngày 19/07 đã dùng cùng một sample rate tập trung và tránh cộng
+viewport offset hai lần cho annotation real-time.
+
+\subsection{Hoàn thiện và đóng gói sản phẩm}
+
+Sau khi hoàn thành phần cứng thu nhận và kiểm tra kết nối với ứng dụng PC,
+nhóm lắp board Logic Analyzer, tầng đệm, đầu nối kênh và cổng USB vào vỏ sản
+phẩm. Vỏ giữ cố định cơ khí, giảm nguy cơ chạm chập trong quá trình sử dụng
+và tạo vị trí để nhận diện CH1--CH8, GND cùng cổng USB. Đây là bước hoàn
+thiện prototype sau triển khai, không phải một phần của lựa chọn kiến trúc
+ở Chương 2.
+
+\begin{figure}[H]
+    \centering
+    \reportplaceholder[6cm]{
+        Chèn ảnh vỏ sản phẩm hoàn thiện.\\
+        Nên có ít nhất hai góc chụp và chú thích CH1--CH8, GND, USB,
+        hướng đầu đo và vị trí nút/reset nếu có.
+    }
+    \caption{Sản phẩm Logic Analyzer sau khi lắp vỏ hoàn thiện.}
+    \label{fig:enclosure_packaging}
+\end{figure}
+
+\subsection{Trạng thái tích hợp trước benchmark}
+
+\begin{table}[H]
+    \centering
+    \fontsize{11pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|p{4.2cm}|p{2.5cm}|Y|}
+        \hline
+        \textbf{Kiểm tra} & \textbf{Kết quả} & \textbf{Phạm vi}\\
+        \hline
+        Unit test ngày 18/07 & 33 passed, 1 warning
+        & Decoder, timing, exporter và một số chức năng analyzer.\\
+        \hline
+        Decoder smoke test & Pass
+        & UART, I2C, SPI, I2S và AnalyzerService.\\
+        \hline
+        UART CSV & Pass
+        & Phát hiện CH0, 115200 baud, confidence khoảng 91,49\%.\\
+        \hline
+        Saleae CSV & Pass
+        & Phát hiện I2C với SCL=CH1, SDA=CH0 theo index phần mềm.\\
+        \hline
+        Capture 2.310.144 sample & Có kết quả
+        & Nhận diện SPI, I2C và hai UART.\\
+        \hline
+        GUI construction 18/07 & Demo/Live pass
+        & Khởi tạo offscreen trước tích hợp cuối.\\
+        \hline
+        Python syntax 19/07 & Pass
+        & Toàn bộ app tích hợp hiện hành.\\
+        \hline
+        GUI/pytest sau tích hợp 19/07 & Chưa chạy lại
+        & Interpreter kiểm tra thiếu PyQt5, NumPy và pytest.\\
+        \hline
+        Firmware clean build & Chưa thực hiện
+        & Môi trường báo cáo chưa có ARM GCC/Make trong PATH.\\
+        \hline
+    \end{tabularx}
+    \caption{Trạng thái xác minh của bản tích hợp trước benchmark chính thức.}
+    \label{tab:integration_status}
+\end{table}
+
+Các kết quả trong bảng chỉ chứng minh phạm vi tương ứng. Unit test decoder
+không thay thế phép đo phần cứng; syntax pass không chứng minh GUI hoạt động
+đúng runtime; một capture nhận diện được giao thức không chứng minh không
+mất sample trong chạy dài.
+
+\clearpage

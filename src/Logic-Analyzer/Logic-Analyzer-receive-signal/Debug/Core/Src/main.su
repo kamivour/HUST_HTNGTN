@@ -1,0 +1,12 @@
+../Core/Src/main.c:84:5:main	128	static
+../Core/Src/main.c:173:6:SystemClock_Config	72	static
+../Core/Src/main.c:213:13:MX_I2C1_Init	8	static
+../Core/Src/main.c:247:13:MX_SPI1_Init	8	static
+../Core/Src/main.c:284:13:MX_USART1_UART_Init	8	static
+../Core/Src/main.c:317:13:MX_GPIO_Init	40	static
+../Core/Src/main.c:351:6:StartDefaultTask	16	static
+../Core/Src/main.c:369:6:StartUartSlave	64	static
+../Core/Src/main.c:400:6:StartI2cSlave	24	static
+../Core/Src/main.c:440:6:StartSpiSlave	40	static
+../Core/Src/main.c:482:6:HAL_TIM_PeriodElapsedCallback	16	static
+../Core/Src/main.c:500:6:Error_Handler	4	static,ignoring_inline_asm
