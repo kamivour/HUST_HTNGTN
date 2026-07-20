@@ -1,6 +1,6 @@
 # Kế hoạch triển khai viết Báo cáo Bài tập lớn Logic Analyzer
 
-Tài liệu này chi tiết hóa kế hoạch viết các chương cơ sở lý thuyết và phân công công việc của đề tài "Thiết kế và xây dựng thiết bị Logic Analyzer đơn giản" dựa trên thông tin tiến độ và lý thuyết trong `report/refs/ProgressionReport1.md` và mẫu định dạng trong `report/refs/Reference.pdf`. Các mục 1--4 lưu kế hoạch ban đầu; mục 5 lưu baseline 15/07; **mục 6--7 là kế hoạch hiện hành theo snapshot tích hợp ngày 19/07/2026**.
+Tài liệu này chi tiết hóa kế hoạch viết các chương cơ sở lý thuyết và phân công công việc của đề tài "Thiết kế và xây dựng thiết bị Logic Analyzer đơn giản" dựa trên thông tin tiến độ và lý thuyết trong `report/refs/ProgressionReport1.md` và mẫu định dạng trong `report/refs/Reference.pdf`. Các mục 1--4 lưu kế hoạch ban đầu; mục 5 lưu baseline 15/07; **mục 6 là kế hoạch hiện hành theo snapshot tích hợp ngày 19/07/2026**. Đặc tả benchmark dùng để bàn giao đã được tách thành nguồn duy nhất tại [`benchmark.md`](benchmark.md).
 
 ---
 
@@ -84,7 +84,7 @@ Chương 2 sẽ được triển khai thành các nội dung chính sau:
 ### 2.3 Thiết kế phần cứng và đóng gói thiết bị
 *   **Nội dung**:
     *   **Cấu hình Clock & Timer**: Giải thích cách thiết lập Clock hệ thống 72MHz, bộ chia USB Clock 48MHz (Prescaler /1.5). Cấu hình Timer 2 với bộ chia PSC=0, ARR=71 để tạo ra tần số kích hoạt lấy mẫu chính xác 1MHz.
-    *   **Tầng đệm đầu vào**: Tám đầu đo đi qua 8 điện trở nối tiếp 200 Ω và một 74HC245N trước PA0--PA7. Mô tả đúng vai trò buffer/tri-state và hạn dòng/ringing; không gọi đây là level shifter hoặc bảo vệ 5 V khi chưa xác nhận VCC, DIR, `/OE`.
+    *   **Tầng đệm đầu vào**: Tám đầu đo A0--A7 đi qua 8 điện trở nối tiếp 200 Ω và một 74HC245N trước PA0--PA7. Các đầu đo tương đương, không gắn giao thức cố định. Mô tả đúng vai trò buffer/tri-state và hạn dòng/ringing; không gọi đây là level shifter hoặc bảo vệ 5 V khi chưa xác nhận VCC, DIR, `/OE`.
     *   **Cấu hình GPIO & DMA**: Source hiện hành thiết lập PA0--PA7 ở chế độ **Input Pull-up** và sử dụng DMA1 Channel 2 chuyển byte thấp của thanh ghi `GPIOA->IDR` sang RAM ở tốc độ 1MHz. Cần mô tả đúng lựa chọn Pull-up theo code mới, không dùng thông tin Pull-down/NOPULL từ các snapshot cũ.
     *   **USB Circuit & Re-enumeration**: Thiết kế kéo chân PA12 xuống đất bằng phần mềm để giả lập rút/cắm USB giúp Windows nhận diện lại thiết bị một cách tự động.
 *   **Hình ảnh**: Đặt placeholder cho sơ đồ nguyên lý/đấu nối (`fig:schematic`) và thiết kế vỏ hộp đóng gói. Không viết phần PCB layout vì nhóm dùng board STM32 Bluepill có sẵn.
@@ -162,7 +162,9 @@ Create_Signal (Master)  <── UART + I2C + SPI ──>  Receive_Signal (Slave)
 
 ### 5.5 Thông tin cần nhóm cung cấp/xác nhận
 
-1.  **Sơ đồ đấu nối thực tế ba board**, hoặc tối thiểu bảng chân: mỗi PA0--PA7 của board Logic Analyzer đang nối vào UART TX/RX, I2C SCL/SDA, SPI CS/SCK/MOSI/MISO nào.
+1.  **Sơ đồ đấu nối thực tế ba board**: ghi hoán vị các dây UART TX/RX,
+    I2C SCL/SDA, SPI CS/SCK/MOSI/MISO vào A0--A7 trong session. Không có
+    mapping giao thức cố định vì Auto-Detect thử mọi tổ hợp kênh.
 2.  **Nguồn và mức điện áp**: cách cấp nguồn cho ba board, có nối chung GND không, I2C dùng điện trở pull-up ngoài hay chỉ pull-up nội; riêng 74HC245N cần xác nhận VCC, DIR, `/OE`, mapping A/B và dải điện áp đầu vào an toàn.
 3.  **Vai trò chính thức của `receive-signal`**: là một phần sản phẩm bàn giao hay chỉ là thiết bị kiểm thử/DUT phụ trợ.
 4.  **Bằng chứng thử nghiệm**: ảnh lắp mạch, ảnh waveform/Auto-Detect UART-I2C-SPI, payload kỳ vọng và payload quan sát được.
@@ -207,6 +209,8 @@ Không dùng tên thư mục cũ `blink-led/`, `create-signal/`, `logic-analyzer
 - [x] Decoded export CSV/JSON và module raw VCD/CSV.
 - [x] Hover timing hiển thị pulse width, period, frequency và duty cycle.
 - [x] Xác nhận tầng đầu vào có 74HC245N và 8 × 200 Ω.
+- [x] Xác nhận tám đầu đo ngoài mang nhãn A0--A7; có thể cắm đủ dây giao
+  thức vào bất kỳ kênh nào và dùng Auto-Detect để suy ra protocol/vai trò.
 - [x] Marker tự chọn đúng đơn vị µs/ms/s.
 - [x] Sample rate app được khai báo tập trung ở `LogicAnalyzer.sample_rate`.
 - [x] Trigger, decode và raw export lấy được dữ liệu Demo qua raw-byte adapter.
@@ -224,7 +228,9 @@ Không dùng tên thư mục cũ `blink-led/`, `create-signal/`, `logic-analyzer
 
 ### 6.3 Thứ tự sửa trước benchmark chính thức
 
-1.  **Đóng băng pin mapping**: xác nhận CH1--CH8, dây, nguồn, GND, pull-up và continuity qua đầu nối → 200 Ω → 74HC245N A/B → PA0--PA7; ghi VCC, DIR và `/OE`.
+1.  **Đóng băng pin mapping**: xác nhận continuity A0--A7 → 200 Ω →
+    74HC245N A/B → PA0--PA7 → CH1--CH8; ghi riêng hoán vị giao thức của
+    từng session, nguồn, GND, pull-up, VCC, DIR và `/OE`.
 2.  **Đồng bộ build**: sửa `.ioc`/`main.c`, clean build, lưu ELF/hash và đo clock thực.
 3.  **Tạo benchmark firmware/app instrumentation**:
     *   đếm `USBD_BUSY`;
@@ -245,6 +251,11 @@ Không dùng tên thư mục cũ `blink-led/`, `create-signal/`, `logic-analyzer
 ---
 
 ## 7. Kế hoạch benchmark timing, latency và channel skew
+
+> **Trạng thái: bản lưu lịch sử.** Kế hoạch có hiệu lực, checklist thao tác,
+> schema, output và tiêu chí nghiệm thu nằm đầy đủ trong
+> [`benchmark.md`](benchmark.md). Khi có khác biệt, luôn theo
+> `benchmark.md`; không gửi riêng mục 7 này cho người chạy phép đo.
 
 ### 7.1 Mục tiêu và thuật ngữ
 
@@ -723,5 +734,7 @@ Benchmark chỉ được coi là hoàn thành khi:
 - [x] Thêm bốn ảnh board MCU vào `report/images/mcu/` theo tên ghi trong
   `report/README.md`; bảng so sánh đã dùng ảnh thật và ghi nguồn/giấy phép.
 - [ ] Điền số benchmark chỉ sau khi hoàn thành các điều kiện mục 7.
-- [x] Tổng hợp checklist bàn giao, framework benchmark, schema và output cụ
-  thể tại [`todo.md`](todo.md).
+- [x] Tách checklist bàn giao, framework benchmark, schema và output cụ thể
+  thành tài liệu độc lập [`benchmark.md`](benchmark.md).
+- [x] Giữ các việc hoàn thiện ảnh và báo cáo sau benchmark tại
+  [`todo.md`](todo.md).

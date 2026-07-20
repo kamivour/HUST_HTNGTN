@@ -74,23 +74,12 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcommand{\codepath}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\pending}{\textit{Chờ đo}}
-\newcommand{\unknown}{\textit{Chưa xác nhận}}
 \newcommand{\importantformula}[1]{%
     \begingroup
     \setlength{\fboxsep}{8pt}%
     \setlength{\fboxrule}{0.7pt}%
     \fcolorbox{formulaBorder}{formulaFill}{$\displaystyle #1$}%
     \endgroup
-}
-\newcommand{\reportplaceholder}[2][4cm]{%
-    \fbox{%
-        \begin{minipage}[c][#1][c]{0.88\textwidth}
-            \centering
-            \textbf{PLACEHOLDER}\\[0.3cm]
-            #2
-        \end{minipage}%
-    }%
 }
 \newcommand{\boardimagecell}[1]{%
     \begin{minipage}[c][1.70cm][c]{1.45cm}

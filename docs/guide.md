@@ -71,7 +71,13 @@ Lưu ý riêng với `Create_Signal`:
 | SPI | PA6 MISO | PA6 MISO | slave → master |
 | Nguồn tham chiếu | GND | GND | bắt buộc nối chung |
 
-Các đường trên cần được mắc song song vào tám đầu đo của board Logic Analyzer. Từ đầu đo, mỗi đường đi qua một điện trở 200 Ω và một kênh 74HC245N rồi mới tới PA0–PA7. Hiện chưa có bảng ánh xạ đầu nối → điện trở → chân A/B → PA0–PA7 → CH1–CH8 chính thức; ghi lại mapping thực tế trước khi decode.
+Các đường trên cần được mắc song song vào tám đầu đo **A0–A7** của board
+Logic Analyzer. Không có đầu cố định cho UART, I2C hoặc SPI: có thể cắm từng
+dây vào bất kỳ A0–A7 nào, miễn mỗi dây dùng một đầu riêng và đã cắm đủ dây
+của giao thức. Từ đầu đo, tín hiệu đi qua điện trở 200 Ω và một kênh
+74HC245N rồi mới tới PA0–PA7. App hiển thị chúng theo thứ tự CH1–CH8 và
+Auto-Detect sẽ đề xuất protocol cùng vai trò kênh. Vẫn phải ghi hoán vị
+A0–A7 đã dùng trong mỗi session để kiểm tra kết quả và benchmark.
 
 ### Tầng đệm đầu vào Logic Analyzer
 
@@ -80,7 +86,7 @@ Trước khi đấu DUT:
 1. Xác nhận VCC/GND của 74HC245N bằng đồng hồ.
 2. Xác nhận DIR đặt theo chiều đầu đo → STM32.
 3. Xác nhận `/OE` đang ở mức cho phép output; nếu có jumper/switch thì ghi lại trạng thái.
-4. Đo continuity cho đủ tám đường từ đầu nối tới điện trở, chân A/B và PA0–PA7.
+4. Đo continuity cho đủ tám đường A0–A7 tới điện trở, chân A/B và PA0–PA7.
 5. Xác nhận giá trị tám điện trở là 200 Ω.
 
 Điện trở 200 Ω ở đây là điện trở nối tiếp bảo vệ/damping, không thay thế điện trở pull-up I2C.
@@ -144,7 +150,8 @@ Vì đây là USB CDC, giá trị baud chủ yếu là line coding của cổng 
 
 ## 6. Quan sát waveform
 
-- Tick chọn/bỏ chọn CH1–CH8 để ẩn/hiện kênh.
+- Tick chọn/bỏ chọn CH1–CH8 để ẩn/hiện kênh; thứ tự hiển thị tương ứng
+  A0–A7.
 - Kéo ngang để pan.
 - Cuộn chuột hoặc dùng nút zoom để phóng to/thu nhỏ.
 - Dùng Marker để đánh dấu hai vị trí và đọc khoảng cách thời gian.
@@ -171,11 +178,22 @@ Không dùng Freeze khi mục tiêu là kiểm tra tính liên tục hoặc đ�
 
 ### Auto-Detect thủ công
 
-1. Zoom/pan đến viewport có đủ transaction.
-2. Nhấn `Auto-Detect`.
-3. Kiểm tra protocol và channel mapping mà app đề xuất.
-4. Chấp nhận để app decode toàn bộ raw buffer.
-5. Xem annotation trên waveform và các frame trong Data Table.
+1. Cắm đủ các dây cần thiết vào các đầu A0–A7 bất kỳ:
+   - UART: một dây cho mỗi chiều TX cần quan sát;
+   - I2C: SCL và SDA;
+   - SPI full-duplex: CS, SCK, MOSI và MISO;
+   - I2S: SCK, WS và SD.
+2. Zoom/pan đến viewport có đủ transaction.
+3. Nhấn `Auto-Detect`.
+4. Kiểm tra protocol, vai trò dây và channel mapping mà app đề xuất.
+5. Chấp nhận để app decode toàn bộ raw buffer.
+6. Xem annotation trên waveform và các frame trong Data Table.
+
+Auto-Detect profile cả tám kênh và thử các tổ hợp vai trò, do đó không yêu
+cầu một mapping giao thức cố định. Với source hiện tại, UART auto-detect chỉ
+so khớp các baud thông dụng 9.600–115.200; SPI Auto-Detect mặc định mode 0.
+Capture quá ngắn, thiếu cạnh hoặc nhiễu có thể nhận sai/không nhận; khi đó
+dùng Manual Decode.
 
 Auto-Detect ghi đè file `debug_capture.raw` trong working directory. Sao lưu capture quan trọng trước khi chạy.
 
@@ -296,7 +314,7 @@ Mỗi lần thử cần lưu:
 - ngày giờ;
 - source snapshot/commit hoặc hash file;
 - board và firmware đã flash;
-- sơ đồ/pin mapping CH1–CH8;
+- continuity A0–A7 ↔ PA0–PA7 ↔ CH1–CH8 và hoán vị dây của session;
 - mức điện áp và pull-up;
 - VCC 74HC245N, trạng thái DIR/`/OE`, mapping A/B và giá trị 8 điện trở;
 - model Oscilloscope/Logic Analyzer tham chiếu;
@@ -305,4 +323,6 @@ Mỗi lần thử cần lưu:
 - file raw, decoded CSV/JSON, ảnh waveform;
 - số lần lặp và mọi lỗi quan sát được.
 
-Mẫu benchmark chi tiết nằm trong [../agents/planning.md](../agents/planning.md).
+Toàn bộ checklist, schema, output và kế hoạch bàn giao benchmark nằm trong
+[../agents/benchmark.md](../agents/benchmark.md). Có thể gửi riêng file đó
+cho người đang giữ sản phẩm.

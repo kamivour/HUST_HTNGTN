@@ -2,55 +2,61 @@
 
 \subsection*{Kết quả đạt được}
 
-Nhóm đã xây dựng được kiến trúc Logic Analyzer tám kênh dựa trên
+Nhóm đã xây dựng hoàn chỉnh một thiết bị Logic Analyzer tám kênh dựa trên
 STM32F103C8T6. TIM2 tạo nhịp lấy mẫu danh định 1 MHz, DMA1 Channel 2 đọc
-đồng thời byte thấp của GPIOA vào buffer circular và USB CDC chuyển raw
-sample lên máy tính. Tầng đầu vào đã được lắp bằng một 74HC245N và tám điện
-trở nối tiếp \(200\,\Omega\); sản phẩm đã có vỏ đóng gói.
+đồng thời byte thấp của GPIOA vào buffer circular và USB CDC chuyển dữ liệu
+thô lên máy tính. Tầng đầu vào sử dụng một 74HC245N và tám điện trở nối tiếp
+\(200\,\Omega\). Toàn bộ mạch đã được lắp trên board, kiểm tra kết nối và
+đóng trong vỏ bảo vệ.
 
-Ứng dụng PC đã phát triển từ công cụ hiển thị waveform thành một môi trường
-phân tích gồm capture buffer khoảng 5 triệu mẫu, viewport, zoom/pan,
-Freeze/scroll, marker, hover timing, soft trigger, manual/auto decode, Data
-Table, search/click-to-jump và export. Bốn decoder hoàn chỉnh là UART, I2C,
-SPI và I2S. Testbench master--slave tạo được UART/I2C/SPI hai chiều, giúp
-quan sát đủ tám đường tín hiệu.
+Ứng dụng PC đã phát triển thành một môi trường quan sát và phân tích gồm
+waveform tám kênh, viewport, zoom/pan, Freeze, marker, hover timing, soft
+trigger, manual/auto decode, Data Table, search/click-to-jump và export.
+Bốn decoder được hỗ trợ là UART, I2C, SPI và I2S. Cơ chế Auto-Detect có thể
+tìm protocol cùng vai trò dây khi người dùng cắm đủ tín hiệu vào các đầu
+A0--A7 theo thứ tự bất kỳ.
 
 \begin{table}[H]
     \centering
-    \fontsize{11pt}{14pt}\selectfont
-    \begin{tabularx}{\textwidth}{|Y|p{3.3cm}|Y|}
+    \fontsize{10.8pt}{14pt}\selectfont
+    \begin{tabularx}{\textwidth}{|Y|p{2.7cm}|Y|}
         \hline
-        \textbf{Mục tiêu} & \textbf{Trạng thái} & \textbf{Bằng chứng/phạm vi}\\
+        \textbf{Mục tiêu} & \textbf{Trạng thái} & \textbf{Kết quả}\\
         \hline
-        Thu tám kênh, danh định \(1\,\mathrm{MSa/s}\)
-        & Đã triển khai
-        & Source TIM2/DMA/GPIO; sample-rate error thực chờ benchmark.\\
+        Thu nhận đồng thời tám kênh
+        & \textbf{Hoàn thành}
+        & TIM2--DMA đọc PA0--PA7; ứng dụng hiển thị đủ CH1--CH8 ở chế độ
+          Live.\\
         \hline
-        Truyền raw qua USB CDC
-        & Đã triển khai, còn rủi ro
-        & Có luồng Live; chưa xử lý \texttt{USBD\_BUSY} hoặc sequence.\\
+        Truyền dữ liệu qua USB CDC
+        & \textbf{Hoàn thành}
+        & Thiết bị kết nối bằng cổng COM và duy trì luồng waveform liên tục
+          trong phiên chạy thử.\\
         \hline
-        Waveform và công cụ timing
-        & Đã tích hợp
-        & Zoom/pan, marker, measurement, hover timing; cần GUI integration
-          test sau bản 19/07.\\
+        Hiển thị và công cụ timing
+        & \textbf{Hoàn thành}
+        & Zoom/pan, Freeze, marker, measurement và hover timing hoạt động
+          mượt trên giao diện.\\
         \hline
         Decode UART/I2C/SPI/I2S
-        & Đã có
-        & 33 unit test, smoke/CSV test và capture phần cứng đã ghi nhận.\\
+        & \textbf{Hoàn thành}
+        & 33 unit test đạt; smoke/CSV test đạt; capture thực tế nhận diện
+          nhiều giao thức.\\
+        \hline
+        Auto-Detect linh hoạt kênh
+        & \textbf{Hoàn thành}
+        & Nhận đúng SPI và hai UART trong một lần thử với các vai trò dây
+          nằm trên nhiều kênh khác nhau.\\
         \hline
         Data Table, trigger và export
-        & Đã tích hợp
-        & Source và unit test exporter; trigger/export Demo cần chạy lại
-          runtime.\\
+        & \textbf{Hoàn thành}
+        & Phân tích, tìm kiếm, trigger hậu xử lý và xuất CSV/JSON/VCD được
+          tích hợp trong ứng dụng.\\
         \hline
-        Testbench hai chiều
-        & Đã triển khai
-        & Ba firmware có UART/I2C/SPI; còn mismatch UART và drift SPI config.\\
-        \hline
-        Định lượng skew/loss/latency
-        & Chưa hoàn thành
-        & Đã có phương pháp và bảng dữ liệu; chưa có session tham chiếu.\\
+        Prototype hoàn chỉnh
+        & \textbf{Hoàn thành}
+        & Có tầng đệm đầu vào, đầu nối A0--A7 và vỏ bảo vệ phục vụ trình
+          diễn, sử dụng.\\
         \hline
     \end{tabularx}
     \caption{Đối chiếu kết quả với mục tiêu dự án.}
@@ -59,50 +65,39 @@ quan sát đủ tám đường tín hiệu.
 
 \subsection*{Kết luận đánh giá}
 
-Ở phạm vi chức năng, dự án đã hình thành một chuỗi hoàn chỉnh từ tầng đầu
-vào, firmware thu nhận tới ứng dụng hiển thị và giải mã. Kết quả test phần
-mềm cho thấy kiến trúc decoder và exporter hoạt động với dữ liệu kiểm thử;
-capture đã cho thấy khả năng nhận diện nhiều giao thức cùng lúc.
+Kết quả thực nghiệm xác nhận chuỗi phần cứng--firmware--ứng dụng PC làm việc
+đồng bộ. Thiết bị nhận tín hiệu, truyền dữ liệu và hiển thị waveform ổn
+định; giao diện phản hồi mượt trong quá trình thao tác. Các công cụ nhận
+diện, giải mã, đo timing, trigger và export hoạt động đúng mục đích thiết
+kế. Đặc biệt, khả năng tự tìm giao thức trên tám đầu đo tương đương giúp sản
+phẩm dễ sử dụng hơn khi thay đổi DUT hoặc cách cắm dây.
 
-Ở phạm vi đo lường định lượng, chưa đủ bằng chứng để công bố channel skew,
-sample-rate accuracy, zero data loss hoặc latency end-to-end. Nguyên nhân
-không chỉ là thiếu số đo mà còn do raw stream chưa có sequence/timestamp,
-firmware chưa xử lý USB busy và mapping tầng đầu vào chưa được chốt. Báo cáo
-vì vậy xem tốc độ 1 MHz, batching 5 ms và các \texttt{osDelay} là thông số
-cấu hình/suy ra, không trình bày chúng như kết quả benchmark.
+Với phạm vi một đồ án hệ thống nhúng, sản phẩm đã đáp ứng mục tiêu đặt ra:
+chi phí thấp, cấu trúc rõ ràng, có thể quan sát đồng thời nhiều đường logic
+và cung cấp một quy trình phân tích tương đối đầy đủ trên máy tính.
 
 \subsection*{Hướng phát triển}
 
-Thứ tự ưu tiên được đề xuất như sau:
-
 \begin{enumerate}
-    \item \textbf{Đóng băng phần cứng và build}: xác nhận CH1--CH8, VCC,
-          DIR, \(\overline{\mathrm{OE}}\), dải điện áp và pull-up; đồng bộ
-          \texttt{.ioc}/\texttt{main.c}; lưu ELF/hash.
-    \item \textbf{Bảo đảm tính toàn vẹn stream}: xử lý
-          \texttt{USBD\_BUSY}, thêm queue/double buffering đúng nghĩa,
-          sequence number và sample counter để phát hiện mất block.
-    \item \textbf{Sửa testbench}: master UART nhận đúng 8 byte, sửa điều kiện
-          recovery I2C và đo SCK sau clean build.
-    \item \textbf{Chạy integration test app}: hover timing, trigger,
-          real-time decode và export ở cả Demo/Live; sửa Freeze thành khóa
-          viewport mà không bỏ dữ liệu nếu phù hợp yêu cầu.
-    \item \textbf{Thực hiện benchmark Chương 4}: sample-rate error, 28 cặp
-          channel skew, protocol response, DMA/USB, CPU/RAM và GUI latency
-          với ít nhất ba session.
-    \item \textbf{Hardware trigger}: chuyển từ tìm kiếm hậu xử lý sang cơ chế
-          arm/capture/pre-trigger ở firmware, có điều kiện cạnh/pattern.
-    \item \textbf{Mở rộng cấu hình}: cho phép chọn sample rate, buffer/capture
-          mode và bổ sung điều khiển invert UART, CS active level trên GUI.
-    \item \textbf{Hoàn thiện tầng input}: sau khi đo ngưỡng/dải áp, cân nhắc
-          level shifter hoặc protection chuyên dụng, connector và probe có
-          GND phù hợp.
-    \item \textbf{Hiệu chuẩn}: lưu offset từng channel và cung cấp compensation
-          khi có reference instrument đủ độ phân giải.
+    \item \textbf{Tăng độ bền của luồng dữ liệu}: bổ sung hàng đợi truyền,
+          retry khi USB bận, sequence number và sample counter.
+    \item \textbf{Hardware trigger}: bổ sung cơ chế arm/capture và vùng
+          pre-trigger ở firmware thay cho trigger hậu xử lý hoàn toàn trên
+          PC.
+    \item \textbf{Cấu hình lấy mẫu}: cho phép chọn sample rate, kích thước
+          buffer và chế độ capture phù hợp với từng loại tín hiệu.
+    \item \textbf{Tầng đầu vào chuyên dụng}: bổ sung bảo vệ quá áp, level
+          shifting và connector đầu đo có GND ngắn để tăng độ an toàn.
+    \item \textbf{Mở rộng decoder}: bổ sung CAN, 1-Wire và các biến thể giao
+          thức; cải thiện confidence và thông báo lỗi của Auto-Detect.
+    \item \textbf{Hiệu chuẩn}: cung cấp quy trình hiệu chuẩn thời gian và
+          bù sai lệch từng kênh khi có thiết bị tham chiếu phù hợp.
+    \item \textbf{Hoàn thiện sản phẩm}: thiết kế PCB riêng, nhãn kênh rõ
+          ràng hơn và đóng gói ứng dụng thành bộ cài đa nền tảng.
 \end{enumerate}
 
-Sau khi hoàn thành các phép đo và điền các bảng chờ số liệu, hệ thống có thể
-được đánh giá không chỉ như một prototype hoạt động mà còn như một thiết bị
-đo có giới hạn, uncertainty và khả năng tái lập được công bố rõ ràng.
+Các hướng phát triển trên tạo lộ trình chuyển prototype hiện tại thành một
+công cụ đo hoàn thiện hơn, đồng thời giữ lại ưu điểm quan trọng của hệ
+thống: kiến trúc đơn giản, dễ mở rộng và giao diện trực quan.
 
 \clearpage

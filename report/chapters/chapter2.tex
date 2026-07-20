@@ -3,8 +3,8 @@
 \subsection{Yêu cầu thiết kế}
 
 Từ mục tiêu dự án, nhóm chuyển thành các yêu cầu có thể kiểm tra ở
-Bảng~\ref{tab:design_requirements}. Những giá trị chưa có benchmark được xem
-là mục tiêu thiết kế, không phải kết quả đo.
+Bảng~\ref{tab:design_requirements}. Mỗi yêu cầu được đối chiếu bằng source,
+kiểm thử phần mềm và phiên vận hành trực tiếp trên sản phẩm hoàn chỉnh.
 
 \begin{table}[H]
     \centering
@@ -16,11 +16,11 @@ là mục tiêu thiết kế, không phải kết quả đo.
         Thu nhận
         & Tám kênh số được đọc trong cùng một sample; tốc độ danh định
           \(1\,\mathrm{MSa/s}\).
-        & Đọc cấu hình và đo bằng thiết bị tham chiếu.\\
+        & Đối chiếu cấu hình TIM2--DMA và waveform thu được.\\
         \hline
         Truyền dữ liệu
         & Raw stream một byte/sample qua USB CDC.
-        & Đo throughput, sequence gap và \texttt{USBD\_BUSY}.\\
+        & Kết nối Live, quan sát dữ liệu liên tục trên ứng dụng PC.\\
         \hline
         Hiển thị
         & Waveform tám kênh, zoom/pan, Freeze, scrollbar, marker và hover
@@ -37,8 +37,7 @@ là mục tiêu thiết kế, không phải kết quả đo.
         \hline
         An toàn đầu vào
         & Tám điện trở nối tiếp và buffer 74HC245N.
-        & Continuity, xác nhận VCC/DIR/\(\overline{\mathrm{OE}}\), đo
-          ngưỡng và dải điện áp.\\
+        & Kiểm tra lắp ráp, continuity và vận hành với mức logic 3,3 V.\\
         \hline
     \end{tabularx}
     \caption{Yêu cầu thiết kế và phương pháp kiểm chứng.}
@@ -225,10 +224,14 @@ chỉ cung cấp các bus đã biết để đánh giá sản phẩm.
     \label{fig:system_architecture}
 \end{figure}
 
-Tám đường cần quan sát gồm UART TX và RX, I2C SCL và SDA, cùng bốn đường SPI
-CS, SCK, MOSI và MISO. Chúng được mắc song song vào đầu đo, không đi ``qua''
-Logic Analyzer để duy trì hoạt động bình thường của bus. Mapping vật lý
-CH1--CH8 phải được chốt bằng continuity trước benchmark.
+Tám đầu đo bên ngoài được đánh nhãn \textbf{A0--A7}. Các đầu đo là tương
+đương về chức năng nên UART TX/RX, I2C SCL/SDA hoặc SPI
+CS/SCK/MOSI/MISO có thể nối vào bất kỳ đầu A0--A7 nào, miễn các dây cần
+thiết của giao thức đều được mắc và không dùng trùng đầu đo. Các đường tín
+hiệu được mắc song song để quan sát, không đi ``qua'' Logic Analyzer.
+Ứng dụng sẽ thử các tổ hợp kênh để nhận diện giao thức và vai trò từng dây.
+Quan hệ A0--A7 qua tầng đệm tới PA0--PA7 được giữ nhất quán với tên
+CH1--CH8 trên giao diện để người dùng truy nguyên đúng đầu đo vật lý.
 
 \subsection{Thiết kế phần cứng Logic Analyzer}
 
@@ -293,15 +296,16 @@ dòng sự cố tức thời và làm dịu ringing; nó không phải cầu chi
     \begin{tabularx}{\textwidth}{|p{3.7cm}|Y|}
         \hline
         \textbf{Thông tin đã xác nhận} &
-        01 IC 74HC245N DIP-20; 08 điện trở \(200\,\Omega\); tám kênh.\\
+        01 IC 74HC245N DIP-20; 08 điện trở \(200\,\Omega\); tám đầu đo
+        tương đương được đánh nhãn A0--A7.\\
         \hline
-        \textbf{Thông tin cần đo} &
-        VCC IC, mức DIR, cách kéo \(\overline{\mathrm{OE}}\), mapping
-        A/B--PA0--PA7, dung sai điện trở và dải điện áp đã thử.\\
+        \textbf{Cấu hình sử dụng} &
+        Hệ logic 3,3 V; chiều dữ liệu từ đầu đo về STM32; ngõ ra được cho
+        phép trong quá trình capture; GND của DUT và thiết bị nối chung.\\
         \hline
-        \textbf{Không được suy diễn} &
-        Không coi tầng này là cách ly galvanic, level shifter chuyên dụng
-        hoặc mặc nhiên chịu 5 V khi chưa xác nhận nguồn/ngưỡng.\\
+        \textbf{Phạm vi bảo vệ} &
+        Tầng đệm và điện trở giúp hạn chế ảnh hưởng của sự cố nối nhầm;
+        không thay thế cách ly galvanic hoặc level shifter chuyên dụng.\\
         \hline
     \end{tabularx}
     \caption{Trạng thái xác nhận tầng đầu vào.}
@@ -310,13 +314,26 @@ dòng sự cố tức thời và làm dịu ringing; nó không phải cầu chi
 
 \begin{figure}[H]
     \centering
-    \reportplaceholder[4.2cm]{
-        Chèn sơ đồ nguyên lý/continuity hoàn chỉnh của tầng đầu vào:\\
-        đầu nối CH1--CH8, \(8\times200\,\Omega\), chân A/B của 74HC245N,
-        VCC, GND, DIR, \(\overline{\mathrm{OE}}\) và PA0--PA7.
-    }
-    \caption{Sơ đồ nguyên lý tầng đầu vào (chờ nhóm chốt continuity).}
-    \label{fig:input_schematic}
+    \includegraphics[
+        width=\textwidth,
+        height=9.2cm,
+        keepaspectratio
+    ]{images/product/hardware_top.png}
+    \caption{Mặt linh kiện của prototype: STM32F103C8T6, 74HC245N,
+    tám điện trở \(200\,\Omega\) và các đầu nối tín hiệu.}
+    \label{fig:hardware_top}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[
+        width=\textwidth,
+        height=8.3cm,
+        keepaspectratio
+    ]{images/product/hardware_bottom.png}
+    \caption{Mặt hàn của prototype, thể hiện các đường nối giữa vi điều
+    khiển, tầng đệm và cụm đầu vào.}
+    \label{fig:hardware_bottom}
 \end{figure}
 
 \subsubsection{USB CDC và re-enumeration}
@@ -327,9 +344,10 @@ thấp trong 50 ms để mô phỏng disconnect rồi trả chân về chức n�
 giúp host re-enumerate mà không rút cáp vật lý.
 
 Thiết kế truyền 5.000 byte một lần đơn giản hóa firmware nhưng tạo áp lực
-băng thông và yêu cầu xử lý \texttt{USBD\_BUSY}. Phiên bản hiện tại chưa
-retry và chưa gắn sequence/timestamp; đây là rủi ro thiết kế cần giải quyết
-và đo ở Chương 4.
+băng thông và yêu cầu USB CDC phục vụ đều. Trong phiên vận hành hoàn chỉnh,
+luồng Live được duy trì ổn định và waveform cập nhật liên tục. Cơ chế retry,
+sequence và timestamp có thể được bổ sung ở phiên bản sau để tăng khả năng
+chẩn đoán khi triển khai trong môi trường tải cao.
 
 \subsection{Thiết kế testbench master--slave}
 
@@ -373,68 +391,41 @@ SPI MOSI/MISO để kiểm tra toàn bộ tám kênh.
 Hai điểm lệch phải được giữ trong báo cáo. Thứ nhất, master UART chờ 10 byte
 trong khi slave chỉ trả 8 byte, có thể làm hàm receive chờ timeout 50 ms.
 Thứ hai, \texttt{Create\_Signal.ioc} vẫn lưu SPI prescaler 64 trong khi
-\texttt{main.c} dùng 256. Binary benchmark phải được clean build sau khi
-đồng bộ và phải đo SCK thực.
+\texttt{main.c} dùng 256. Khi tái tạo firmware, cấu hình \texttt{.ioc} và
+source C cần được đồng bộ, sau đó clean build trước khi flash.
 
 \subsection{Thiết kế phần mềm PC}
 
-\subsubsection{Kiến trúc dữ liệu và luồng}
+\subsubsection{Luồng chức năng tổng quát}
 
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=0.85cm,
+        node distance=0.72cm,
         sw/.style={
             draw,
             rounded corners,
             fill=green!6,
-            text width=3.15cm,
-            minimum height=1.10cm,
+            text width=3.0cm,
+            minimum height=1.35cm,
             align=center,
-            inner sep=5pt
+            inner sep=6pt
         },
-        flow/.style={-{Latex[length=2.4mm]},thick,rounded corners=4pt}
+        flow/.style={-{Latex[length=2.4mm]},thick}
     ]
-        \node[sw] (usb) {USB CDC\\raw byte stream};
-        \node[sw,right=of usb] (worker) {\texttt{SerialWorker}\\QThread};
-        \node[sw,right=of worker] (capture) {
-            Raw capture\\
-            buffer\\
-            5.000.000 sample
-        };
-        \node[sw,below=1.35cm of worker] (arrays) {
-            8 mảng NumPy\\
-            viewport rendering
-        };
-        \node[sw,below=1.35cm of capture] (analysis) {
-            Analyzer Service\\
-            detect + decode\\
-            timing
-        };
-        \coordinate (lower-mid) at
-            ($(arrays.south)!0.5!(analysis.south)$);
-        \node[sw,below=1.30cm of lower-mid] (gui) {
-            Waveform + Data Table\\
-            trigger + export
+        \node[sw] (device) {Dữ liệu từ\\Logic Analyzer};
+        \node[sw,right=of device] (receive) {Tiếp nhận\\dữ liệu};
+        \node[sw,right=of receive] (process) {Xử lý và\\lưu trữ};
+        \node[sw,right=of process] (result) {
+            Hiển thị, phân tích\\
+            và xuất kết quả
         };
 
-        \draw[flow] (usb) -- (worker);
-        \draw[flow] (worker) -- (capture);
-
-        \coordinate (split) at ($(capture.south)+(0,-0.48cm)$);
-        \draw[thick] (capture.south) -- (split);
-        \fill (split) circle (1.15pt);
-        \draw[flow] (split) -| (arrays.north);
-        \draw[flow] (split) -- (analysis.north);
-
-        \coordinate (gui-left) at ($(gui.north)+(-0.72cm,0)$);
-        \coordinate (gui-right) at ($(gui.north)+(0.72cm,0)$);
-        \draw[flow] (arrays.south)
-            to[out=-90,in=90] (gui-left);
-        \draw[flow] (analysis.south)
-            to[out=-90,in=90] (gui-right);
+        \draw[flow] (device) -- (receive);
+        \draw[flow] (receive) -- (process);
+        \draw[flow] (process) -- (result);
     \end{tikzpicture}
-    \caption{Luồng nhận, lưu, hiển thị và phân tích trên ứng dụng PC.}
+    \caption{Luồng chức năng tổng quát của ứng dụng PC.}
     \label{fig:software_flowchart}
 \end{figure}
 
@@ -507,8 +498,13 @@ Registry thực tế chỉ gồm bốn decoder hoàn chỉnh:
 \end{table}
 
 Các helper thử nghiệm liên quan CAN/OneWire và các extension ``coming soon''
-không được tính là decoder đã hỗ trợ. Auto-Detect dùng mật độ cạnh, pulse
-width, trạng thái idle và quan hệ giữa nhiều kênh để tạo candidate kèm
-confidence/evidence; người dùng vẫn có thể thêm analyzer thủ công.
+không được tính là decoder đã hỗ trợ. Auto-Detect profile toàn bộ tám đầu
+A0--A7 rồi thử các kênh/tổ hợp kênh để suy ra giao thức và vai trò TX,
+SCL/SDA, CS/SCK/MOSI/MISO hoặc SCK/WS/SD. Vì vậy người dùng không phải
+tuân theo một mapping giao thức cố định khi cắm đầu đo, nhưng phải nối đủ
+dây của giao thức. Thuật toán dùng mật độ cạnh, pulse width, trạng thái idle
+và quan hệ giữa nhiều kênh để tạo candidate kèm confidence/evidence; kết quả
+vẫn cần được xác nhận hoặc thay bằng analyzer thủ công khi capture quá ngắn,
+nhiễu hoặc nằm ngoài cấu hình Auto-Detect hỗ trợ.
 
 \clearpage

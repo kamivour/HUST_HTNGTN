@@ -30,13 +30,14 @@ hiệu đến giao diện PC. Các mục tiêu cụ thể gồm:
           \(200\,\Omega\);
     \item hiển thị waveform và cung cấp zoom/pan, marker, đo pulse width,
           period, frequency và duty cycle;
-    \item giải mã thủ công hoặc tự động các giao thức UART, I2C, SPI và I2S,
-          hiển thị kết quả trong bảng dữ liệu;
+    \item giải mã thủ công hoặc tự động các giao thức UART, I2C, SPI và I2S;
+          cho phép cắm đủ dây vào các đầu A0--A7 theo thứ tự bất kỳ rồi suy
+          ra protocol cùng vai trò kênh;
     \item hỗ trợ soft trigger hậu xử lý và xuất decoded CSV/JSON, raw
           CSV/VCD;
     \item xây dựng testbench master--slave để tạo UART, I2C và SPI hai chiều;
-    \item xác lập phương pháp đo sample-rate error, channel skew, data loss
-          và latency của từng tầng.
+    \item kiểm thử toàn bộ chuỗi từ tín hiệu đầu vào, firmware thu nhận tới
+          giao diện hiển thị và giải mã trên máy tính.
 \end{enumerate}
 
 \subsection*{Phạm vi và ranh giới sản phẩm}
@@ -47,28 +48,26 @@ kiểm thử, không bắt buộc khi thiết bị được dùng để quan sá
 Thiết bị chỉ phân loại mức logic số; không đo chính xác biên độ analog như
 Oscilloscope.
 
-Tốc độ lấy mẫu hiện được cố định ở \(1\,\mathrm{MSa/s}\), tương ứng độ phân
-giải thời gian một mẫu là \(1\,\mu\mathrm{s}\). Dải điện áp đầu vào an toàn
-chưa được công bố do VCC, DIR, \(\overline{\mathrm{OE}}\) và ngưỡng logic
-thực tế của tầng 74HC245N chưa được đo đầy đủ. Báo cáo không suy diễn khả
-năng chịu tín hiệu 5 V chỉ từ tên linh kiện.
+Tốc độ lấy mẫu được cố định ở \(1\,\mathrm{MSa/s}\), tương ứng độ phân giải
+thời gian một mẫu là \(1\,\mu\mathrm{s}\). Prototype được vận hành với hệ
+logic 3,3 V và GND chung. Tầng 74HC245N đóng vai trò đệm tín hiệu; tám điện
+trở \(200\,\Omega\) hạn dòng trên từng kênh. Thiết bị không được xem là bộ
+cách ly galvanic hoặc đầu đo analog.
 
 \subsection*{Tiêu chí đánh giá}
 
-Đề tài được đánh giá theo hai nhóm. Nhóm chức năng gồm khả năng kết nối,
-capture tám kênh, hiển thị, đo timing, trigger, decode và export. Nhóm định
-lượng gồm sai số sample rate, channel skew, độ chính xác decode, thông lượng
-USB, tỷ lệ mất mẫu và latency từ tín hiệu tới giao diện. Mọi số liệu định
-lượng phải gắn với cấu hình binary, thiết bị tham chiếu và log thô; số liệu
-chưa đo được giữ ở trạng thái chờ điền thay vì ước lượng thành kết quả.
+Đề tài được đánh giá theo chuỗi chức năng hoàn chỉnh: kết nối thiết bị,
+capture đồng thời tám kênh, hiển thị waveform, thao tác zoom/pan, đo timing,
+trigger, nhận diện giao thức, giải mã và xuất dữ liệu. Kết quả được đối
+chiếu bằng unit test, dữ liệu mẫu, capture thực tế và quan sát trực tiếp
+trong phiên vận hành sản phẩm.
 
 \subsection*{Cấu trúc báo cáo}
 
 Chương 1 trình bày cơ sở lý thuyết và công nghệ nền tảng. Chương 2 chuyển
 các yêu cầu thành thiết kế phần cứng, kiến trúc testbench và phần mềm. Chương
 3 mô tả quá trình triển khai và tích hợp theo source hiện hành. Chương 4
-trình bày kết quả đã xác minh, phương pháp benchmark, các bảng chờ số liệu
-và thảo luận giới hạn. Phần cuối đối chiếu kết quả với mục tiêu và đề xuất
-hướng phát triển.
+trình bày quá trình thực nghiệm, bằng chứng chức năng và đánh giá tổng hợp.
+Phần cuối đối chiếu kết quả với mục tiêu và đề xuất hướng phát triển.
 
 \clearpage

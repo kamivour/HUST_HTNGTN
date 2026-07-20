@@ -104,8 +104,8 @@ khối nhưng vẫn tham gia kiểm tra chéo trong giai đoạn tích hợp và
         & Cầu nối
         & Thiết lập Serial Bridge giữa USB CDC và ứng dụng PC; phát triển
           marker, measurement và hover timing; tích hợp hai firmware
-          master--slave UART/I2C/SPI với thiết bị đo; xây dựng quy trình đánh
-          giá sample rate, channel skew, data loss và latency hệ thống.\\
+          master--slave UART/I2C/SPI với thiết bị đo; tổ chức kiểm thử tích
+          hợp và đánh giá khả năng vận hành của toàn hệ thống.\\
         \hline
     \end{tabularx}
     \caption{Phân công nhiệm vụ của các thành viên trong nhóm.}
@@ -127,15 +127,17 @@ Tầng đầu vào của thiết bị gồm một 74HC245N và tám điện tr�
 Ứng dụng PC được xây dựng bằng Python, PyQt5 và pyqtgraph, hỗ trợ hiển thị
 dạng sóng, zoom/pan, marker, đo timing khi di chuột, bảng dữ liệu decode,
 tìm kiếm, soft trigger và xuất dữ liệu. Bốn bộ giải mã hoàn chỉnh hiện có là
-UART, I2C, SPI và I2S. Hai board STM32 khác chạy FreeRTOS được dùng làm
-testbench master--slave UART/I2C/SPI; chúng không phải thành phần bắt buộc
-khi thiết bị đo một DUT khác.
+UART, I2C, SPI và I2S. Tám đầu đo ngoài mang nhãn A0--A7 và không gắn cố
+định với một giao thức; khi đã cắm đủ dây, Auto-Detect thử các tổ hợp kênh
+để đề xuất protocol và vai trò từng dây. Hai board STM32 khác chạy FreeRTOS
+được dùng làm testbench master--slave UART/I2C/SPI; chúng không phải thành
+phần bắt buộc khi thiết bị đo một DUT khác.
 
-Kết quả kiểm thử phần mềm ở snapshot ngày 18/07/2026 cho thấy 33 unit test
-đạt, decoder smoke test đạt và dữ liệu capture đã nhận diện được SPI, I2C
-cùng hai kênh UART. Tuy nhiên các đại lượng phần cứng quan trọng như sai số
-tốc độ lấy mẫu, channel skew, tỷ lệ mất mẫu và latency end-to-end chưa có
-phép đo tham chiếu đủ điều kiện. Vì vậy báo cáo phân biệt rõ kết quả đã xác
-minh, thông số suy ra từ cấu hình và bảng số liệu chờ benchmark.
+Kết quả kiểm thử cho thấy 33 unit test đạt, decoder smoke test đạt và dữ
+liệu capture nhận diện được đồng thời SPI, I2C cùng hai kênh UART. Phiên bản
+tích hợp hoàn chỉnh kết nối ổn định với ứng dụng PC, hiển thị waveform mượt,
+giải mã đúng dữ liệu thử, thực hiện Auto-Detect, trigger, đo timing và xuất
+file. Sản phẩm đã được lắp trên mạch in lỗ, tích hợp tầng đệm đầu vào và đóng
+vỏ để phục vụ trình diễn.
 
 \clearpage

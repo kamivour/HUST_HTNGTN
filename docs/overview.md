@@ -31,7 +31,7 @@ flowchart LR
     L -->|"USB FS CDC<br/>1 byte/sample"| P
 ```
 
-Tầng đầu vào đã được nhóm xác nhận từ ảnh mạch lắp ráp ngày 19/07/2026: một 74HC245N dạng DIP-20 và tám điện trở nối tiếp 200 Ω. Bảng ánh xạ chính xác tám đường bus qua các chân A/B của IC vào CH1–CH8, mức DIR, `/OE` và VCC chưa được xác nhận, vì vậy sơ đồ trên chưa phải sơ đồ đấu dây chính thức.
+Tầng đầu vào đã được nhóm xác nhận từ ảnh mạch lắp ráp ngày 19/07/2026: một 74HC245N dạng DIP-20, tám điện trở nối tiếp 200 Ω và tám đầu đo ngoài được đánh nhãn **A0–A7**. Các đầu đo không dành riêng cho giao thức nào; người dùng có thể nối các dây UART/I2C/SPI/I2S vào bất kỳ A0–A7 nào nếu đã nối đủ dây. Bảng continuity qua các chân A/B của IC tới PA0–PA7, mức DIR, `/OE` và VCC vẫn chưa được xác nhận.
 
 ## 3. Các khối mã nguồn hiện hành
 
@@ -52,7 +52,7 @@ Bốn thư mục hiện hành là snapshot chép từ Drive và **không có `.g
 
 ## 4. Luồng dữ liệu chính
 
-1. Mỗi đường tín hiệu đi qua điện trở nối tiếp 200 Ω và một kênh 74HC245N trước PA0–PA7.
+1. Mỗi đường tín hiệu đi vào một đầu A0–A7, qua điện trở nối tiếp 200 Ω và một kênh 74HC245N trước PA0–PA7.
 2. TIM2 trên board Logic Analyzer phát yêu cầu DMA mỗi 1 µs.
 3. DMA1 Channel 2 đọc byte thấp của `GPIOA->IDR`; một byte chứa trạng thái đồng thời của PA0–PA7.
 4. Buffer vòng STM32 có 10.000 byte. Callback Half/Full chia thành hai khối 5.000 byte.
@@ -64,13 +64,21 @@ Bốn thư mục hiện hành là snapshot chép từ Drive và **không có `.g
 Format dữ liệu:
 
 ```text
-sample byte bit 0 = CH1 = PA0
-sample byte bit 1 = CH2 = PA1
+sample byte bit 0 = CH1 = A0 = PA0
+sample byte bit 1 = CH2 = A1 = PA1
 ...
-sample byte bit 7 = CH8 = PA7
+sample byte bit 7 = CH8 = A7 = PA7
 ```
 
 Không có header, timestamp hay sequence number trong stream hiện tại.
+
+App profile cả tám bit rồi thử các kênh/tổ hợp kênh để nhận diện UART, I2C,
+SPI hoặc I2S và đề xuất vai trò của từng dây. Vì vậy mapping giao thức không
+cố định theo đầu A0–A7. UART cần ít nhất đường tín hiệu đang quan sát; I2C
+cần SCL và SDA; SPI full-duplex cần CS, SCK, MOSI và MISO; I2S cần SCK, WS
+và SD. Auto-Detect là heuristic nên vẫn phải kiểm tra candidate/confidence
+hoặc dùng Manual Analyzer khi tín hiệu quá ngắn, nhiễu hay ngoài cấu hình hỗ
+trợ.
 
 ## 5. Cấu hình nổi bật
 

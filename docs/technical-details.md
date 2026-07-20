@@ -32,12 +32,13 @@ Snapshot hiện tại không còn metadata `.git`. Firmware Logic Analyzer khôn
 
 | Thông số | Giá trị |
 |---|---|
+| Nhãn đầu đo bên ngoài | A0–A7 |
 | Kênh vật lý | PA0–PA7 |
 | Số kênh | 8 |
 | GPIO mode | Input |
 | Pull | Pull-up nội |
 | Thanh ghi nguồn DMA | byte thấp của `GPIOA->IDR` |
-| Sample format | 1 byte/sample, bit n = PAn |
+| Sample format | 1 byte/sample, bit n = An = CH(n+1) = PAn |
 | Tầng đệm đầu vào | 01 × 74HC245N, 8 kênh |
 | Điện trở nối tiếp | 8 × 200 Ω, mỗi kênh một điện trở |
 | Level shifting | không có level shifter chuyên dụng được xác nhận |
@@ -53,7 +54,7 @@ Thông tin do nhóm xác nhận từ mạch lắp ráp ngày 19/07/2026:
 | IC | 74HC245N, DIP-20 |
 | Chức năng IC | octal bus transceiver không đảo, ngõ ra ba trạng thái |
 | Điện trở | 8 × 200 Ω nối tiếp, một điện trở mỗi kênh |
-| Chuỗi tín hiệu dự kiến | đầu đo → 200 Ω → 74HC245N → PA0–PA7 |
+| Chuỗi tín hiệu dự kiến | A0–A7 → 200 Ω → 74HC245N → PA0–PA7 |
 | Số kênh | 8 |
 | VCC 74HC245N | chưa xác nhận từ ảnh |
 | DIR | chưa xác nhận mức cố định và chiều A→B/B→A |
@@ -375,6 +376,23 @@ GUI decoded/raw export cùng dùng `LogicAnalyzer.sample_rate`. Khi `_capture_bu
 
 ### 5.5 Tham số cấu hình trên GUI
 
+#### Auto-Detect và mapping tùy ý
+
+Tám đầu đo A0–A7 là tương đương về chức năng, không gắn cố định với một
+protocol. `profile_channels()` tạo thống kê cho cả tám bit; detector sau đó
+thử mọi kênh hoặc cặp/tổ hợp kênh phù hợp:
+
+- UART: xét từng kênh, idle high, tối thiểu 10 transition và baud thuộc
+  9.600/19.200/38.400/57.600/115.200 với sai số tối đa 15%;
+- I2C: thử các cặp SCL/SDA khác nhau và kiểm tra quan hệ cạnh;
+- SPI: thử CS/SCK và các kênh dữ liệu còn lại; Auto-Detect hiện gán mode 0;
+- I2S: thử SCK/WS và chọn SD từ kênh hoạt động còn lại.
+
+`ProtocolDetector` chọn tập candidate không chồng kênh có tổng confidence
+tốt nhất. Vì vậy người dùng có thể cắm đủ dây giao thức vào bất kỳ A0–A7
+nào. Đây là heuristic, không thay thế bước xác nhận mapping khi capture
+ngắn/nhiễu hoặc khi cần số liệu benchmark truy nguyên được.
+
 #### Manual Analyzer
 
 | Protocol | Tham số GUI | Range/options | Default |
@@ -507,11 +525,13 @@ Nếu hai cạnh thực cách nhau dưới 1 µs, thiết bị có thể ghi cù
 11. Auto-Detect ghi `debug_capture.raw` vào working directory.
 12. Source chứa cache/build/debug artifacts; snapshot hiện hành không có Git metadata.
 13. README/checklist của app còn thông số cũ như chunk 4096, số test và trạng thái feature.
-14. Đã xác nhận có 74HC245N và 8 × 200 Ω, nhưng chưa xác nhận VCC, DIR, `/OE`, mapping A/B và dải điện áp đầu vào an toàn.
+14. Đã xác nhận đầu đo A0–A7, 74HC245N và 8 × 200 Ω, nhưng chưa xác nhận VCC, DIR, `/OE`, continuity A/B–PA0–PA7 và dải điện áp đầu vào an toàn.
+15. Auto-Detect là heuristic; UART chỉ dò các baud thông dụng và SPI mặc định mode 0 nên vẫn cần Manual Analyzer cho trường hợp ngoài phạm vi.
 
 ## 9. Thông tin chưa được xác nhận
 
-- ánh xạ tám đường UART/I2C/SPI vào CH1–CH8;
+- hoán vị A0–A7 dùng cho từng session (không có mapping giao thức cố định
+  theo thiết kế);
 - sơ đồ/continuity của 74HC245N: VCC, GND, DIR, `/OE`, A0–A7/B0–B7 và PA0–PA7;
 - dải điện áp đầu vào đã thử an toàn; không suy ra khả năng chịu 5 V chỉ từ tên IC;
 - tất cả board có chung GND trong setup thử chính thức hay không;
@@ -524,4 +544,5 @@ Nếu hai cạnh thực cách nhau dưới 1 µs, thiết bị có thể ghi cù
 - tỷ lệ `USBD_BUSY`/mất chunk trong chạy dài;
 - channel skew vật lý và latency end-to-end.
 
-Các mục này là đầu vào bắt buộc cho benchmark trong [../agents/planning.md](../agents/planning.md).
+Các mục này là đầu vào bắt buộc cho benchmark trong
+[../agents/benchmark.md](../agents/benchmark.md).

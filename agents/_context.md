@@ -157,7 +157,11 @@ STM32 Create_Signal (Master)  <── UART / I2C / SPI ──>  STM32 Receive_Si
                               App PC PyQt5/pyqtgraph
 ```
 
-Đây là kiến trúc **suy ra từ code**, chưa phải sơ đồ đấu dây đã được nhóm xác nhận. Với đúng 8 đường cần quan sát (UART TX/RX = 2, I2C SCL/SDA = 2, SPI CS/SCK/MOSI/MISO = 4), khả năng cao mỗi đường được đưa vào một kênh PA0--PA7 của Logic Analyzer.
+Đây là kiến trúc **suy ra từ code**. Nhóm sau đó xác nhận tám đầu đo bên
+ngoài được đánh nhãn A0--A7 và không có mapping giao thức cố định: tám đường
+UART TX/RX, I2C SCL/SDA và SPI CS/SCK/MOSI/MISO có thể cắm theo bất kỳ hoán
+vị nào, miễn đủ dây và không dùng trùng đầu đo. App Auto-Detect profile cả
+tám kênh rồi thử các tổ hợp vai trò.
 
 ### Kết quả kiểm tra tĩnh và test nhanh
 
@@ -340,6 +344,9 @@ Nhóm cung cấp ảnh mạch lắp ráp và xác nhận:
 
 *   01 IC **74HC245N** dạng DIP-20;
 *   08 điện trở **200 Ω**, mỗi kênh một điện trở nối tiếp;
+*   08 đầu đo bên ngoài được đánh nhãn **A0--A7**;
+*   các đầu A0--A7 tương đương về chức năng, không dành riêng cho
+    UART/I2C/SPI/I2S;
 *   tầng này nằm giữa tám đầu đo và PA0--PA7 của STM32.
 
 Vai trò được ghi nhận:
@@ -353,9 +360,19 @@ Thông tin còn phải xác nhận bằng continuity/đồng hồ hoặc schemat
 
 *   VCC và GND thực tế của 74HC245N;
 *   mức DIR, `/OE` và chiều A→B/B→A;
-*   mapping đầu nối → điện trở → A/B → PA0--PA7 → CH1--CH8;
+*   continuity A0--A7 → điện trở → A/B → PA0--PA7 → CH1--CH8;
 *   dải điện áp đầu vào an toàn và ngưỡng VIH/VIL thực tế;
 *   sai lệch propagation delay/rise-fall giữa tám kênh trong benchmark skew.
+
+Auto-Detect trong source duyệt toàn bộ tám bit:
+
+*   UART: thử từng kênh và có thể trả nhiều candidate;
+*   I2C: thử các cặp SCL/SDA;
+*   SPI: thử CS/SCK và chọn các kênh dữ liệu còn lại;
+*   I2S: thử SCK/WS và SD.
+
+Do đó người dùng có thể cắm đủ dây giao thức vào A0--A7 theo thứ tự bất kỳ.
+Mapping dùng trong từng session vẫn phải được ghi để xác minh kết quả.
 
 ## 3f. Cập nhật toàn bộ báo cáo ngày 19/07/2026
 
@@ -399,8 +416,11 @@ Tài liệu vận hành và kỹ thuật chi tiết:
 *   [`../docs/overview.md`](../docs/overview.md)
 *   [`../docs/guide.md`](../docs/guide.md)
 *   [`../docs/technical-details.md`](../docs/technical-details.md)
-*   [`todo.md`](todo.md) — checklist phần báo cáo còn thiếu và đặc tả gói
-    benchmark/output cần bàn giao từ người đang giữ sản phẩm.
+*   [`benchmark.md`](benchmark.md) — tài liệu benchmark độc lập để gửi cho
+    người đang giữ sản phẩm: checklist, framework, schema, output và gói bàn
+    giao.
+*   [`todo.md`](todo.md) — các việc hoàn thiện placeholder và báo cáo sau
+    khi nhận kết quả benchmark.
 
 ---
 
